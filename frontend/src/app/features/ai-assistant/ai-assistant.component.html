@@ -1,0 +1,366 @@
+<section class="ai-panel">
+  <div class="ai-header">
+    <div>
+      <span class="ai-pill">Gemini Vision · Owner-Approved</span>
+      <h2 class="font-serif">AI Assistant</h2>
+      <p class="ai-sub">
+        Analyze photos, generate multi-language captions, and get smart StPageFlip layout
+        recommendations. Nothing changes until you approve.
+      </p>
+    </div>
+
+    <div class="ai-stats">
+      <div class="stat-box">
+        <span class="stat-val">{{ analyzedCount() }}</span>
+        <span class="stat-label">Analyzed</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val">{{ pendingCount() }}</span>
+        <span class="stat-label">Pending</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val">{{ multiSelectedCount() }}</span>
+        <span class="stat-label">Checked</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Tabs -->
+  <div class="ai-tabs" role="tablist">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'analyzer'"
+      (click)="activeTab.set('analyzer')"
+    >
+      Photo Analyzer (Single &amp; Bulk)
+    </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'captions'"
+      (click)="activeTab.set('captions')"
+    >
+      Caption Generator
+    </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'layout'"
+      (click)="activeTab.set('layout')"
+    >
+      Smart Layout
+    </button>
+  </div>
+
+  @if (toast()) {
+    <div class="alert alert-success">{{ toast() }}</div>
+  }
+
+  @if (error()) {
+    <div class="alert alert-error error-with-retry">
+      <span>{{ error() }}</span>
+      @if (retryableError()) {
+        <button class="btn btn-secondary btn-sm" (click)="retryLastAction()">
+          Retry
+        </button>
+      }
+    </div>
+  }
+
+  @if (imageItems().length === 0) {
+    <div class="ai-empty">
+      Upload at least one photograph to this album to use the AI Assistant.
+    </div>
+  } @else {
+    <div class="ai-workspace">
+      <!-- Left: Photo Selector (Click to focus, Checkbox for bulk/layout) -->
+      <div class="ai-gallery">
+        <div class="gallery-head">
+          <span class="gallery-title">Album Photos ({{ imageItems().length }})</span>
+          <div class="gallery-select-links">
+            <button type="button" class="link-btn" (click)="selectFirstBatch()">Select 10</button>
+            @if (multiSelectedCount() > 0) {
+              <button type="button" class="link-btn" (click)="clearMultiSelect()">Clear</button>
+            }
+          </div>
+        </div>
+
+        <div class="thumb-grid">
+          @for (img of imageItems(); track img._id; let idx = $index) {
+            <div
+              class="thumb-card"
+              [class.selected]="selectedPhotoId() === img._id"
+              (click)="selectPhoto(img._id)"
+            >
+              <img [src]="img.url" [alt]="img.caption || 'Photo ' + (idx + 1)" />
+              <label class="thumb-check" (click)="$event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  [checked]="isMultiSelected(img._id)"
+                  (change)="toggleMultiSelect(img._id, $event)"
+                />
+              </label>
+              <span class="thumb-num">#{{ idx + 1 }}</span>
+              @if (getResultForPhoto(img._id); as res) {
+                <span class="thumb-status" [class.approved]="res.approved">
+                  {{ res.approved ? 'Approved' : 'Pending' }}
+                </span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Right: Active Feature Panel -->
+      <div class="ai-inspector">
+        @if (activeTab() === 'analyzer') {
+          @if (multiSelectedCount() > 1) {
+            <div class="bulk-bar">
+              <span><strong>{{ multiSelectedCount() }}</strong> photos checked for batch analysis</span>
+              <button
+                class="btn btn-primary btn-sm"
+                (click)="analyzeBulkSelected()"
+                [disabled]="bulkAnalyzing()"
+              >
+                {{ bulkAnalyzing() ? 'Analyzing Batch...' : 'Analyze Selected (' + multiSelectedCount() + ')' }}
+              </button>
+            </div>
+          }
+
+          @if (selectedPhoto(); as photo) {
+            <div class="inspector-top">
+              <img class="selected-preview" [src]="photo.url" [alt]="photo.originalName" />
+              <div class="inspector-actions">
+                <div class="selected-name">{{ photo.originalName || 'Selected Photograph' }}</div>
+                <button
+                  class="btn btn-primary"
+                  (click)="analyzeSelectedPhoto()"
+                  [disabled]="analyzing() || bulkAnalyzing()"
+                >
+                  {{ analyzing() ? 'Analyzing...' : (selectedResult() ? 'Re-Analyze Photo' : 'Analyze with AI') }}
+                </button>
+                @if (selectedResult(); as res) {
+                  <span class="provider-meta">
+                    {{ res.provider | uppercase }} · {{ res.model }} ·
+                    <strong>{{ res.approved ? 'Approved' : 'Pending Approval' }}</strong>
+                  </span>
+                }
+              </div>
+            </div>
+
+            @if (selectedResult()) {
+              <form (ngSubmit)="approveAndSave()" class="ai-form">
+                <div class="field">
+                  <label for="ai-category">Category</label>
+                  <select id="ai-category" name="category" [(ngModel)]="editCategory">
+                    @for (cat of categories; track cat) {
+                      <option [value]="cat">{{ cat }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="ai-caption">Suggested Caption (Editable)</label>
+                  <input
+                    id="ai-caption"
+                    name="caption"
+                    [(ngModel)]="editCaption"
+                    placeholder="Edit caption before saving..."
+                  />
+                </div>
+
+                <div class="field">
+                  <label for="ai-desc">Photo Description (Editable)</label>
+                  <textarea
+                    id="ai-desc"
+                    name="description"
+                    rows="2"
+                    [(ngModel)]="editDescription"
+                    placeholder="Edit description before saving..."
+                  ></textarea>
+                </div>
+
+                <div class="field">
+                  <label for="ai-tags">Tags (comma-separated)</label>
+                  <input
+                    id="ai-tags"
+                    name="tags"
+                    [(ngModel)]="editTagsText"
+                    placeholder="birthday, cake, family"
+                  />
+                </div>
+
+                <label class="apply-checkbox">
+                  <input type="checkbox" name="applyToPhoto" [(ngModel)]="applyToPhoto" />
+                  <span>Also apply caption &amp; description to this album photograph</span>
+                </label>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary" [disabled]="saving()">
+                    {{ saving() ? 'Saving...' : 'Approve & Save' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm"
+                    (click)="deleteSavedResult()"
+                  >
+                    Delete AI Result
+                  </button>
+                </div>
+              </form>
+            } @else {
+              <div class="inspector-placeholder">
+                Click <strong>Analyze with AI</strong> for this photo, or check multiple photos on the
+                left to run <strong>Bulk Analysis</strong>.
+              </div>
+            }
+          }
+        } @else if (activeTab() === 'captions') {
+          @if (selectedPhoto(); as photo) {
+            <div class="inspector-top">
+              <img class="selected-preview" [src]="photo.url" [alt]="photo.originalName" />
+              <div class="caption-controls">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="cap-tone">Tone</label>
+                    <select id="cap-tone" [(ngModel)]="selectedTone">
+                      @for (t of tones; track t) {
+                        <option [value]="t">{{ t | titlecase }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="cap-lang">Language</label>
+                    <select id="cap-lang" [(ngModel)]="selectedLanguage">
+                      @for (lang of languages; track lang) {
+                        <option [value]="lang">{{ lang }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+                <button
+                  class="btn btn-primary"
+                  (click)="generateCaptions()"
+                  [disabled]="generatingCaptions()"
+                >
+                  {{
+                    generatingCaptions()
+                      ? 'Generating...'
+                      : (captionSuggestions().length > 0 ? 'Regenerate Captions' : 'Generate Captions')
+                  }}
+                </button>
+              </div>
+            </div>
+
+            @if (captionSuggestions().length > 0) {
+              <div class="suggestions-list">
+                <span class="suggestions-label">Click a suggestion to edit:</span>
+                @for (item of captionSuggestions(); track $index) {
+                  <button
+                    type="button"
+                    class="suggestion-chip"
+                    [class.active]="editableGeneratedCaption === item"
+                    (click)="pickCaptionSuggestion(item)"
+                  >
+                    "{{ item }}"
+                  </button>
+                }
+              </div>
+            }
+
+            <div class="ai-form">
+              <div class="field">
+                <label for="cap-edit">Editable Caption</label>
+                <textarea
+                  id="cap-edit"
+                  rows="2"
+                  [(ngModel)]="editableGeneratedCaption"
+                  placeholder="Generate or write a caption, then approve to save..."
+                ></textarea>
+              </div>
+              <div class="form-actions">
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  (click)="approveGeneratedCaption()"
+                  [disabled]="saving()"
+                >
+                  {{ saving() ? 'Saving...' : 'Approve & Save Caption' }}
+                </button>
+              </div>
+            </div>
+          }
+        } @else if (activeTab() === 'layout') {
+          <div class="layout-intro">
+            <p>
+              Check <strong>1 to 6 photos</strong> on the left (or use the currently selected photo)
+              to get a safe, predefined <strong>StPageFlip</strong> layout &amp; theme recommendation.
+            </p>
+            <button
+              class="btn btn-primary"
+              (click)="requestLayoutSuggestion()"
+              [disabled]="suggestingLayout()"
+            >
+              {{
+                suggestingLayout()
+                  ? 'Analyzing Composition...'
+                  : 'Suggest Smart Layout (' + (multiSelectedCount() > 0 ? multiSelectedCount() : 1) + ' photo' + ((multiSelectedCount() || 1) > 1 ? 's' : '') + ')'
+              }}
+            </button>
+          </div>
+
+          @if (layoutSuggestion(); as sug) {
+            <div class="layout-result-card">
+              <div class="layout-preview-box" [class]="'layout-' + sug.layout">
+                <span class="layout-badge">{{ sug.layout }}</span>
+                <div class="layout-wireframe">
+                  @if (sug.layout === 'full-page') {
+                    <div class="wire-slot full"></div>
+                  } @else if (sug.layout === 'two-photo') {
+                    <div class="wire-slot"></div>
+                    <div class="wire-slot"></div>
+                  } @else if (sug.layout === 'three-photo') {
+                    <div class="wire-slot tall"></div>
+                    <div class="wire-col">
+                      <div class="wire-slot"></div>
+                      <div class="wire-slot"></div>
+                    </div>
+                  } @else {
+                    <div class="wire-slot"></div>
+                    <div class="wire-slot"></div>
+                    <div class="wire-slot"></div>
+                    <div class="wire-slot"></div>
+                  }
+                </div>
+              </div>
+
+              <div class="layout-details">
+                <div class="detail-row">
+                  <span>Recommended Theme:</span>
+                  <strong>{{ sug.suggestedTheme }}</strong>
+                </div>
+                <div class="detail-row">
+                  <span>Caption Position:</span>
+                  <strong>{{ sug.captionPosition }}</strong>
+                </div>
+                <p class="layout-reason">{{ sug.reason }}</p>
+                <button
+                  class="btn btn-primary"
+                  (click)="applySuggestedLayout()"
+                  [disabled]="applyingLayout()"
+                >
+                  {{ applyingLayout() ? 'Applying...' : 'Approve & Apply Layout Theme' }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="inspector-placeholder">
+              Click <strong>Suggest Smart Layout</strong> to preview a recommended page arrangement.
+            </div>
+          }
+        }
+      </div>
+    </div>
+  }
+</section>

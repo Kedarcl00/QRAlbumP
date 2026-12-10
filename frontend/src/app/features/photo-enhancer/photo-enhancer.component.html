@@ -1,0 +1,197 @@
+<div class="enhancer-backdrop" (click)="cancel()">
+  <div class="enhancer-modal" (click)="$event.stopPropagation()">
+    <header class="enhancer-header">
+      <div>
+        <span class="enhancer-eyebrow">Photo Enhancement</span>
+        <h2 class="font-serif">{{ photo.caption || photo.originalName || 'Enhance Photo' }}</h2>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        [disabled]="saving()"
+        (click)="cancel()"
+      >
+        Close
+      </button>
+    </header>
+
+    <div class="enhancer-body">
+      <div class="comparison-grid">
+        <div class="preview-pane">
+          <div class="pane-label">Original</div>
+          <div class="pane-stage">
+            <img [src]="photo.url" [alt]="photo.caption || photo.originalName" />
+          </div>
+        </div>
+
+        <div class="preview-pane">
+          <div class="pane-label">
+            <span>Enhanced Preview</span>
+            @if (processing()) {
+              <span class="processing-pill">Processing...</span>
+            }
+          </div>
+          <div class="pane-stage">
+            <img
+              [src]="previewUrl() || photo.url"
+              [alt]="'Enhanced ' + (photo.caption || photo.originalName)"
+            />
+            @if (processing()) {
+              <div class="stage-overlay">
+                <div class="spinner"></div>
+                <span>Applying adjustments...</span>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-panel">
+        <div class="control-group">
+          <div class="control-head">
+            <label for="enhance-brightness">Brightness</label>
+            <span class="control-val">{{ settings.brightness.toFixed(2) }}</span>
+          </div>
+          <input
+            id="enhance-brightness"
+            type="range"
+            min="0.5"
+            max="2.0"
+            step="0.05"
+            [(ngModel)]="settings.brightness"
+            (ngModelChange)="onAdjustmentChange()"
+            [disabled]="saving()"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="control-head">
+            <label for="enhance-contrast">Contrast</label>
+            <span class="control-val">{{ settings.contrast.toFixed(2) }}</span>
+          </div>
+          <input
+            id="enhance-contrast"
+            type="range"
+            min="0.5"
+            max="2.0"
+            step="0.05"
+            [(ngModel)]="settings.contrast"
+            (ngModelChange)="onAdjustmentChange()"
+            [disabled]="saving()"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="control-head">
+            <label for="enhance-saturation">Saturation</label>
+            <span class="control-val">{{ settings.saturation.toFixed(2) }}</span>
+          </div>
+          <input
+            id="enhance-saturation"
+            type="range"
+            min="0.0"
+            max="2.0"
+            step="0.05"
+            [(ngModel)]="settings.saturation"
+            (ngModelChange)="onAdjustmentChange()"
+            [disabled]="saving()"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="control-head">
+            <label for="enhance-sharpness">Sharpness</label>
+            <span class="control-val">{{ settings.sharpness.toFixed(2) }}</span>
+          </div>
+          <input
+            id="enhance-sharpness"
+            type="range"
+            min="0.0"
+            max="3.0"
+            step="0.1"
+            [(ngModel)]="settings.sharpness"
+            (ngModelChange)="onAdjustmentChange()"
+            [disabled]="saving()"
+          />
+        </div>
+
+        <div class="control-group">
+          <div class="control-head">
+            <label for="enhance-warmth">Color Temperature (Warmth)</label>
+            <span class="control-val">{{ settings.warmth.toFixed(2) }}</span>
+          </div>
+          <input
+            id="enhance-warmth"
+            type="range"
+            min="-0.3"
+            max="0.3"
+            step="0.02"
+            [(ngModel)]="settings.warmth"
+            (ngModelChange)="onAdjustmentChange()"
+            [disabled]="saving()"
+          />
+        </div>
+
+        <label class="color-balance-toggle">
+          <input
+            type="checkbox"
+            [(ngModel)]="settings.colorCorrection"
+            (ngModelChange)="onAdjustmentChange()"
+            [disabled]="saving()"
+          />
+          <span>Auto Color &amp; Tone Correction (Normalize levels)</span>
+        </label>
+
+        <p class="preserve-note">
+          Saving adds the enhanced version as a new photo in your album. Your original photo is never overwritten.
+        </p>
+
+        @if (error()) {
+          <div class="enhancer-alert enhancer-alert-error">{{ error() }}</div>
+        }
+        @if (success()) {
+          <div class="enhancer-alert enhancer-alert-success">{{ success() }}</div>
+        }
+      </div>
+    </div>
+
+    <footer class="enhancer-footer">
+      <div class="footer-left">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [disabled]="saving() || !hasChanges()"
+          (click)="resetControls()"
+        >
+          Reset Controls
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [disabled]="saving() || processing()"
+          (click)="generatePreview()"
+        >
+          Refresh Preview
+        </button>
+      </div>
+      <div class="footer-right">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="saving()"
+          (click)="cancel()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="saving() || processing() || !hasChanges()"
+          (click)="applyAndSave()"
+        >
+          {{ saving() ? 'Saving...' : 'Apply & Save' }}
+        </button>
+      </div>
+    </footer>
+  </div>
+</div>

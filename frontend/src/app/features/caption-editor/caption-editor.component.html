@@ -1,0 +1,229 @@
+<div class="caption-backdrop" (click)="cancel()">
+  <div class="caption-modal" (click)="$event.stopPropagation()">
+    <header class="caption-header">
+      <div>
+        <span class="caption-eyebrow">Editorial Caption Studio</span>
+        <h2 class="font-serif">{{ photo.originalName || 'Photo Caption & Typography' }}</h2>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" [disabled]="saving()" (click)="cancel()">
+        Close
+      </button>
+    </header>
+
+    <div class="caption-body">
+      <!-- Live Preview Stage -->
+      <div class="live-preview-col">
+        <div class="preview-header-row">
+          <span class="preview-label">Live Album Page Preview</span>
+          @if (!albumCaptionsEnabled) {
+            <span class="global-off-badge">Album Captions Paused</span>
+          }
+        </div>
+
+        <div class="live-page-frame">
+          <img [src]="photo.url" [alt]="captionText || photo.originalName" />
+
+          @if (style.enabled && albumCaptionsEnabled && (captionText.trim() || descriptionText.trim())) {
+            <div
+              class="caption-overlay"
+              [class]="'caption-overlay pos-' + style.position + ' align-' + style.align + ' size-' + style.fontSize + ' weight-' + style.fontWeight + ' family-' + style.fontFamily"
+              [style.color]="style.color"
+            >
+              @if (captionText.trim()) {
+                <div class="overlay-title">{{ captionText }}</div>
+              }
+              @if (descriptionText.trim()) {
+                <div class="overlay-sub">{{ descriptionText }}</div>
+              }
+            </div>
+          } @else if (!style.enabled || !albumCaptionsEnabled) {
+            <div class="hidden-caption-pill">Caption Hidden</div>
+          }
+        </div>
+      </div>
+
+      <!-- Controls Column -->
+      <div class="controls-col">
+        <div class="ai-action-row">
+          @if (!aiCaptionText) {
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              [disabled]="generating() || saving()"
+              (click)="generateWithAi(false)"
+            >
+              {{ generating() ? 'Generating...' : 'Generate with AI' }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              [disabled]="generating() || saving()"
+              (click)="generateWithAi(true)"
+            >
+              {{ generating() ? 'Regenerating...' : 'Regenerate Caption' }}
+            </button>
+          }
+
+          @if (canRestoreAiCaption) {
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              [disabled]="saving()"
+              (click)="restoreAiCaption()"
+            >
+              Restore AI Caption
+            </button>
+          }
+        </div>
+
+        @if (aiNote()) {
+          <div class="caption-alert caption-alert-info">{{ aiNote() }}</div>
+        }
+        @if (error()) {
+          <div class="caption-alert caption-alert-error">{{ error() }}</div>
+        }
+
+        <label class="visibility-toggle">
+          <input type="checkbox" [(ngModel)]="style.enabled" [disabled]="saving()" />
+          <span>Show caption on this photo</span>
+        </label>
+
+        <div class="field-group">
+          <label for="cap-text">Caption</label>
+          <input
+            id="cap-text"
+            type="text"
+            maxlength="200"
+            [(ngModel)]="captionText"
+            placeholder="e.g. Forever Begins Today"
+            [disabled]="saving()"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="cap-desc">Subtitle / Date (optional)</label>
+          <input
+            id="cap-desc"
+            type="text"
+            maxlength="200"
+            [(ngModel)]="descriptionText"
+            placeholder="e.g. JANUARY 11, 2027"
+            [disabled]="saving()"
+          />
+        </div>
+
+        <div class="field-group">
+          <label>Typography Style</label>
+          <div class="pill-group">
+            @for (fam of fontFamilies; track fam.id) {
+              <button
+                type="button"
+                class="pill-btn"
+                [class.active]="style.fontFamily === fam.id"
+                (click)="style.fontFamily = fam.id"
+              >
+                {{ fam.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="two-col-controls">
+          <div class="field-group">
+            <label>Font Size</label>
+            <div class="pill-group">
+              @for (sz of fontSizes; track sz.id) {
+                <button
+                  type="button"
+                  class="pill-btn"
+                  [class.active]="style.fontSize === sz.id"
+                  (click)="style.fontSize = sz.id"
+                >
+                  {{ sz.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>Weight</label>
+            <div class="pill-group">
+              @for (wt of fontWeights; track wt.id) {
+                <button
+                  type="button"
+                  class="pill-btn"
+                  [class.active]="style.fontWeight === wt.id"
+                  (click)="style.fontWeight = wt.id"
+                >
+                  {{ wt.label }}
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col-controls">
+          <div class="field-group">
+            <label>Text Alignment</label>
+            <div class="pill-group">
+              @for (al of alignments; track al.id) {
+                <button
+                  type="button"
+                  class="pill-btn"
+                  [class.active]="style.align === al.id"
+                  (click)="style.align = al.id"
+                >
+                  {{ al.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>Text Color</label>
+            <div class="color-row">
+              @for (sw of colorSwatches; track sw.value) {
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  [style.background]="sw.value"
+                  [class.active]="style.color.toLowerCase() === sw.value.toLowerCase()"
+                  [title]="sw.label"
+                  (click)="style.color = sw.value"
+                ></button>
+              }
+              <input type="color" [(ngModel)]="style.color" class="color-picker" title="Custom Color" />
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Caption Position on Photo</label>
+          <div class="position-grid">
+            @for (pos of positions; track pos.id) {
+              <button
+                type="button"
+                class="pos-cell"
+                [class.active]="style.position === pos.id"
+                [title]="pos.id"
+                (click)="style.position = pos.id"
+              >
+                {{ pos.label }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="caption-footer">
+      <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="cancel()">
+        Cancel
+      </button>
+      <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="saveChanges()">
+        {{ saving() ? 'Saving...' : 'Save Changes' }}
+      </button>
+    </footer>
+  </div>
+</div>

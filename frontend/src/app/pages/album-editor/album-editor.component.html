@@ -1,0 +1,550 @@
+<div class="editor-page">
+  <header class="editor-topbar">
+    <div class="editor-topbar-inner">
+      <div class="topbar-left">
+        <a routerLink="/dashboard" class="btn btn-secondary btn-sm">&larr; Dashboard</a>
+        @if (saveState() === 'saving') {
+          <span class="autosave-pill saving">Saving changes...</span>
+        } @else if (saveState() === 'saved') {
+          <span class="autosave-pill saved">All changes saved</span>
+        }
+      </div>
+
+      @if (album(); as current) {
+        <div class="topbar-right">
+          <button
+            class="btn btn-secondary btn-sm"
+            (click)="showAiAssistant.set(!showAiAssistant())"
+          >
+            {{ showAiAssistant() ? 'Hide AI Assistant' : 'AI Assistant' }}
+          </button>
+          <button
+            class="btn btn-secondary btn-sm"
+            (click)="setStatus('draft')"
+            [disabled]="status === 'draft'"
+          >
+            Save as Draft
+          </button>
+          <button
+            class="btn btn-primary btn-sm"
+            (click)="setStatus('published')"
+          >
+            {{ status === 'published' ? 'Published' : 'Publish Album' }}
+          </button>
+          <a
+            class="btn btn-secondary btn-sm"
+            [routerLink]="['/album', current.publicSlug]"
+            [queryParams]="{ preview: 'true' }"
+            target="_blank"
+          >
+            Preview Flipbook &nearr;
+          </a>
+          <button class="btn btn-secondary btn-sm" (click)="downloadQr()">QR PNG</button>
+        </div>
+      }
+    </div>
+  </header>
+
+  <main class="editor-main">
+    @if (toast()) {
+      <div class="alert alert-success">{{ toast() }}</div>
+    }
+    @if (error()) {
+      <div class="alert alert-error">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="loading-box">Loading album...</div>
+    } @else {
+      @if (album(); as current) {
+      <div class="editor-layout">
+        <!-- Left column: Metadata, Privacy, Password, QR -->
+        <aside class="editor-sidebar">
+          <section class="panel">
+            <div class="panel-head">
+              <h2 class="font-serif">Album Details</h2>
+              <span class="status-tag" [class.published]="status === 'published'">
+                {{ status === 'published' ? 'Published' : 'Draft' }}
+              </span>
+            </div>
+
+            <form (ngSubmit)="saveMetadataNow()" class="meta-form">
+              <div class="field">
+                <label for="ed-name">Album Title</label>
+                <input
+                  id="ed-name"
+                  name="albumName"
+                  [(ngModel)]="albumName"
+                  (ngModelChange)="scheduleMetaAutoSave()"
+                  required
+                />
+              </div>
+              <div class="field">
+                <label for="ed-sub">Subtitle</label>
+                <input
+                  id="ed-sub"
+                  name="subtitle"
+                  [(ngModel)]="subtitle"
+                  (ngModelChange)="scheduleMetaAutoSave()"
+                />
+              </div>
+              <div class="field">
+                <label for="ed-date">Event Date</label>
+                <input
+                  id="ed-date"
+                  name="eventDate"
+                  [(ngModel)]="eventDate"
+                  (ngModelChange)="scheduleMetaAutoSave()"
+                />
+              </div>
+              <div class="field">
+                <label for="ed-theme">Book Theme</label>
+                <select
+                  id="ed-theme"
+                  name="theme"
+                  [(ngModel)]="theme"
+                  (ngModelChange)="scheduleMetaAutoSave()"
+                >
+                  <option value="classic-ivory">Classic Ivory</option>
+                  <option value="midnight-gold">Midnight Gold</option>
+                  <option value="rose-blush">Rose Blush</option>
+                  <option value="sage-garden">Sage Garden</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ed-desc">Description / Dedication</label>
+                <textarea
+                  id="ed-desc"
+                  name="description"
+                  rows="2"
+                  [(ngModel)]="description"
+                  (ngModelChange)="scheduleMetaAutoSave()"
+                ></textarea>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="submit">Save Now</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <h3 class="font-serif">Privacy &amp; Access</h3>
+            <div class="privacy-controls">
+              <label class="toggle-row">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="isPublic"
+                  (change)="togglePublicAccess()"
+                />
+                <span>Enable Public Access (QR &amp; Link)</span>
+              </label>
+
+              <label class="toggle-row">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="isPasswordProtected"
+                  (change)="!isPasswordProtected && savePasswordSettings()"
+                />
+                <span>Require Password to View</span>
+              </label>
+
+              @if (isPasswordProtected) {
+                <div class="password-box">
+                  <input
+                    type="password"
+                    [(ngModel)]="albumPassword"
+                    [placeholder]="current.isPasswordProtected ? 'Enter new password to change' : 'Set album password'"
+                  />
+                  <button class="btn btn-primary btn-sm" (click)="savePasswordSettings()">
+                    Save Password
+                  </button>
+                </div>
+              }
+            </div>
+          </section>
+
+          <section class="panel qr-panel">
+            <h3 class="font-serif">Public QR Code</h3>
+            @if (current.qrCode) {
+              <img [src]="current.qrCode" alt="Album QR Code" class="qr-img" />
+            }
+            <p class="qr-note">
+              {{
+                status === 'published' && isPublic
+                  ? 'Live: visitors scanning this QR code can open the album.'
+                  : 'Currently hidden from public visitors until published with public access enabled.'
+              }}
+            </p>
+          </section>
+        </aside>
+
+        <!-- Right column: AI Assistant + Cover Page Designer + Bulk Upload + Media Management -->
+        <section class="editor-photos">
+          @if (showAiAssistant()) {
+            <app-ai-assistant [album]="current" (photoUpdated)="loadAlbum()" />
+          }
+
+          <!-- Dedicated Custom Cover Page Section -->
+          <div class="panel cover-studio">
+            <div class="panel-head">
+              <div>
+                <h2 class="font-serif">Custom Cover Page</h2>
+                <p class="cover-studio-sub">
+                  Design a dedicated front cover separate from your album pages.
+                </p>
+              </div>
+              <div class="cover-upload-actions">
+                <label class="btn btn-primary btn-sm upload-btn">
+                  {{ uploadingCover() ? 'Uploading...' : (current.coverImage ? 'Change Cover Photo' : 'Upload Cover Photo') }}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    [disabled]="uploadingCover()"
+                    (change)="onCoverFileSelected($event)"
+                  />
+                </label>
+                @if (current.coverImage) {
+                  <button
+                    class="btn btn-danger btn-sm"
+                    [disabled]="uploadingCover()"
+                    (click)="removeCoverImage()"
+                  >
+                    Remove Photo
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="cover-studio-grid">
+              <!-- Live Mini Cover Preview -->
+              <div
+                class="cover-mini-preview"
+                [class]="'theme-' + theme + ' layout-' + coverConfig.layout"
+                [style.background]="coverConfig.bgColor || null"
+                [style.color]="coverConfig.textColor || null"
+              >
+                <div class="mini-spine" aria-hidden="true"></div>
+                @if (coverConfig.layout === 'full-bleed' && current.coverImage) {
+                  <img class="mini-bleed-bg" [src]="current.coverImage" alt="Cover preview" />
+                  <div class="mini-bleed-overlay"></div>
+                }
+                <div class="mini-inner" [class.mini-bleed-inner]="coverConfig.layout === 'full-bleed'">
+                  @if (coverConfig.tag) {
+                    <span class="mini-tag">{{ coverConfig.tag }}</span>
+                  }
+                  @if (coverConfig.layout === 'minimal-typo') {
+                    <div class="mini-crest font-serif">
+                      {{ (coverConfig.title || albumName || 'A').charAt(0) }}
+                    </div>
+                  }
+                  @if (coverConfig.layout === 'classic-framed' && current.coverImage) {
+                    <div class="mini-mat">
+                      <div class="mini-frame">
+                        <img [src]="current.coverImage" alt="Cover preview" />
+                      </div>
+                    </div>
+                  }
+                  <div class="mini-copy">
+                    <h3 class="font-serif mini-title">{{ coverConfig.title || albumName || 'Album Title' }}</h3>
+                    @if (coverConfig.subtitle || subtitle) {
+                      <p class="mini-sub">{{ coverConfig.subtitle || subtitle }}</p>
+                    }
+                    @if (eventDate) {
+                      <span class="mini-date">{{ eventDate }}</span>
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <!-- Cover Customization Controls -->
+              <div class="cover-controls">
+                <div class="field">
+                  <label for="cov-layout">Cover Layout</label>
+                  <select
+                    id="cov-layout"
+                    [(ngModel)]="coverConfig.layout"
+                    (ngModelChange)="scheduleMetaAutoSave()"
+                  >
+                    <option value="classic-framed">Classic Framed Photo</option>
+                    <option value="full-bleed">Full-Bleed Background Photo</option>
+                    <option value="minimal-typo">Minimal Typography (No Photo Frame)</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="cov-tag">Top Badge / Tag</label>
+                  <input
+                    id="cov-tag"
+                    [(ngModel)]="coverConfig.tag"
+                    (ngModelChange)="scheduleMetaAutoSave()"
+                    placeholder="e.g. Digital Keepsake, 1st Birthday"
+                  />
+                </div>
+
+                <div class="field">
+                  <label for="cov-title">Custom Cover Title (optional)</label>
+                  <input
+                    id="cov-title"
+                    [(ngModel)]="coverConfig.title"
+                    (ngModelChange)="scheduleMetaAutoSave()"
+                    [placeholder]="albumName || 'Uses album title by default'"
+                  />
+                </div>
+
+                <div class="field">
+                  <label for="cov-sub">Custom Cover Subtitle (optional)</label>
+                  <input
+                    id="cov-sub"
+                    [(ngModel)]="coverConfig.subtitle"
+                    (ngModelChange)="scheduleMetaAutoSave()"
+                    [placeholder]="subtitle || 'Uses album subtitle by default'"
+                  />
+                </div>
+
+                <div class="color-row">
+                  <div class="field color-field">
+                    <label for="cov-bg">Background Color</label>
+                    <input
+                      id="cov-bg"
+                      type="color"
+                      [ngModel]="coverConfig.bgColor || '#2d2520'"
+                      (ngModelChange)="coverConfig.bgColor = $event; scheduleMetaAutoSave()"
+                    />
+                  </div>
+                  <div class="field color-field">
+                    <label for="cov-fg">Text Color</label>
+                    <input
+                      id="cov-fg"
+                      type="color"
+                      [ngModel]="coverConfig.textColor || '#f8efe3'"
+                      (ngModelChange)="coverConfig.textColor = $event; scheduleMetaAutoSave()"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm reset-color-btn"
+                    (click)="resetCoverColors()"
+                  >
+                    Reset Theme Colors
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="upload-zone"
+            [class.dragging]="isDragging()"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave()"
+            (drop)="onDrop($event)"
+          >
+            <h2 class="font-serif">Bulk Media Upload</h2>
+            <p>
+              Drag &amp; drop multiple photos, videos (MP4/WebM), or audio clips (MP3/WAV) here.
+            </p>
+
+            <div class="upload-actions">
+              <label class="btn btn-primary upload-btn">
+                {{ uploading() ? (uploadProgress() || 'Uploading...') : 'Select Photos, Video & Audio' }}
+                <input
+                  type="file"
+                  accept="image/*,video/*,audio/*"
+                  multiple
+                  hidden
+                  [disabled]="uploading()"
+                  (change)="onFilesSelected($event)"
+                />
+              </label>
+
+              <label class="compress-toggle">
+                <input type="checkbox" [(ngModel)]="compressBeforeUpload" />
+                <span>Auto-compress images before upload</span>
+              </label>
+            </div>
+
+            @if (compressionSummary()) {
+              <p class="compression-note">{{ compressionSummary() }}</p>
+            }
+          </div>
+
+          <div class="photos-header">
+            <div>
+              <h2 class="font-serif">Album Pages ({{ current.images.length }})</h2>
+              <span class="order-hint">Drag cards or use arrows to arrange manually.</span>
+            </div>
+            <div class="sort-actions">
+              <button class="btn btn-secondary btn-sm" (click)="toggleAlbumCaptions()">
+                {{ current.captionsEnabled === false ? 'Captions: Off' : 'Captions: On' }}
+              </button>
+              @if (current.images.length > 1) {
+                <button class="btn btn-secondary btn-sm" (click)="sortByDate('newest')">
+                  Sort: Newest First
+                </button>
+                <button class="btn btn-secondary btn-sm" (click)="sortByDate('oldest')">
+                  Sort: Oldest First
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (current.images.length === 0) {
+            <div class="empty-photos">
+              No media uploaded yet. Add photos, videos, or audio memories above!
+            </div>
+          } @else {
+            <div class="photo-list">
+              @for (img of current.images; track img._id; let idx = $index) {
+                <div
+                  class="photo-card"
+                  draggable="true"
+                  (dragstart)="onCardDragStart(idx)"
+                  (dragover)="onCardDragOver($event)"
+                  (drop)="onCardDrop(idx)"
+                >
+                  <div class="photo-thumb-wrap">
+                    @if (img.mediaType === 'video') {
+                      <video [src]="img.url" controls preload="metadata" class="media-preview"></video>
+                    } @else if (img.mediaType === 'audio') {
+                      <div class="audio-thumb">
+                        <span class="audio-icon">&#9835;</span>
+                        <span class="audio-name">{{ img.originalName || 'Audio Clip' }}</span>
+                        <audio [src]="img.url" controls preload="metadata"></audio>
+                      </div>
+                    } @else {
+                      <img [src]="img.url" [alt]="img.caption || img.originalName" />
+                    }
+
+                    <span class="page-badge">Page {{ idx + 1 }}</span>
+                    @if (img.mediaType !== 'image') {
+                      <span class="type-badge">{{ img.mediaType | uppercase }}</span>
+                    } @else if (current.coverImage === img.url) {
+                      <span class="cover-badge">Cover</span>
+                    }
+                  </div>
+
+                  <div class="photo-controls">
+                    <input
+                      class="caption-input"
+                      type="text"
+                      [(ngModel)]="img.caption"
+                      (ngModelChange)="scheduleItemAutoSave(img)"
+                      placeholder="Caption (auto-saves)..."
+                    />
+                    <textarea
+                      class="desc-input"
+                      rows="2"
+                      [(ngModel)]="img.description"
+                      (ngModelChange)="scheduleItemAutoSave(img)"
+                      placeholder="Story or description..."
+                    ></textarea>
+
+                    <div class="btn-row">
+                      <button class="btn btn-secondary btn-sm" (click)="previewItem.set(img)">
+                        Preview
+                      </button>
+                      @if (img.mediaType === 'image') {
+                        <button class="btn btn-secondary btn-sm" (click)="enhancingItem.set(img)">
+                          Enhance
+                        </button>
+                        <button class="btn btn-secondary btn-sm" (click)="captionEditingItem.set(img)">
+                          Caption Style
+                        </button>
+                      }
+                      <label class="btn btn-secondary btn-sm replace-btn">
+                        Replace
+                        <input
+                          type="file"
+                          accept="image/*,video/*,audio/*"
+                          hidden
+                          (change)="onReplaceFileSelected(img, $event)"
+                        />
+                      </label>
+                      <button
+                        class="btn btn-secondary btn-sm"
+                        [disabled]="idx === 0"
+                        (click)="moveImage(idx, -1)"
+                      >
+                        &larr;
+                      </button>
+                      <button
+                        class="btn btn-secondary btn-sm"
+                        [disabled]="idx === current.images.length - 1"
+                        (click)="moveImage(idx, 1)"
+                      >
+                        &rarr;
+                      </button>
+                      @if (img.mediaType === 'image') {
+                        <button
+                          class="btn btn-secondary btn-sm"
+                          [disabled]="current.coverImage === img.url"
+                          (click)="setAsCover(img)"
+                        >
+                          Cover
+                        </button>
+                      }
+                      <button class="btn btn-danger btn-sm" (click)="deleteImage(img)">
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      </div>
+      }
+    }
+  </main>
+</div>
+
+<!-- Media Lightbox Preview Modal -->
+@if (previewItem(); as item) {
+  <div class="modal-backdrop" (click)="previewItem.set(null)">
+    <div class="preview-modal" (click)="$event.stopPropagation()">
+      <div class="preview-stage">
+        @if (item.mediaType === 'video') {
+          <video [src]="item.url" controls autoplay class="preview-media"></video>
+        } @else if (item.mediaType === 'audio') {
+          <div class="preview-audio-box">
+            <span class="audio-icon">&#9835;</span>
+            <p>{{ item.originalName || 'Audio Memory' }}</p>
+            <audio [src]="item.url" controls autoplay></audio>
+          </div>
+        } @else {
+          <img [src]="item.url" [alt]="item.caption || item.originalName" class="preview-media" />
+        }
+      </div>
+      <div class="preview-meta">
+        @if (item.caption) {
+          <h3 class="font-serif">{{ item.caption }}</h3>
+        }
+        @if (item.description) {
+          <p>{{ item.description }}</p>
+        }
+        <button class="btn btn-secondary btn-sm" (click)="previewItem.set(null)">Close Preview</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Photo Enhancement Modal -->
+@if (enhancingItem(); as enhanceTarget) {
+  <app-photo-enhancer
+    [albumId]="currentAlbumId"
+    [photo]="enhanceTarget"
+    (closed)="enhancingItem.set(null)"
+    (saved)="onPhotoEnhanced($event)"
+  />
+}
+
+<!-- Caption & Typography Studio Modal -->
+@if (captionEditingItem(); as captionTarget) {
+  <app-caption-editor
+    [albumId]="currentAlbumId"
+    [photo]="captionTarget"
+    [albumCaptionsEnabled]="album()?.captionsEnabled !== false"
+    (closed)="captionEditingItem.set(null)"
+    (saved)="onCaptionSaved($event)"
+  />
+}

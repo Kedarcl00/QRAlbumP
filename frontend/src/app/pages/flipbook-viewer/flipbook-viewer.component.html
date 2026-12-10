@@ -1,0 +1,332 @@
+<div class="viewer-shell" [class]="'theme-' + (album()?.theme || 'classic-ivory')">
+  @if (loading()) {
+    <div class="viewer-status">
+      <div class="spinner"></div>
+      <p>Opening digital flip album...</p>
+    </div>
+  } @else if (error()) {
+    <div class="viewer-status">
+      <h2 class="font-serif">Album Unavailable</h2>
+      <p>{{ error() }}</p>
+      <a routerLink="/login" class="btn btn-primary">Go to QR Album</a>
+    </div>
+  } @else {
+    @if (album(); as current) {
+      @if (current.locked) {
+        <div class="lock-card">
+          <span class="lock-badge">Password Protected</span>
+          <h1 class="font-serif">{{ current.albumName }}</h1>
+          @if (current.subtitle || current.eventDate) {
+            <p class="lock-sub">
+              {{ current.subtitle }}{{ current.subtitle && current.eventDate ? ' · ' : '' }}{{ current.eventDate }}
+            </p>
+          }
+          <p class="lock-desc">Enter the password shared by the album creator to view this flipbook.</p>
+
+          @if (unlockError()) {
+            <div class="alert alert-error">{{ unlockError() }}</div>
+          }
+
+          <form (ngSubmit)="onUnlock()" class="lock-form">
+            <input
+              type="password"
+              name="password"
+              [(ngModel)]="passwordInput"
+              placeholder="Enter album password"
+              required
+            />
+            <button class="btn btn-primary" type="submit" [disabled]="unlocking()">
+              {{ unlocking() ? 'Unlocking...' : 'Unlock Album' }}
+            </button>
+          </form>
+        </div>
+      } @else {
+        @if (current.isOwnerPreview) {
+          <div class="preview-banner">
+            Owner Preview Mode — Status: <strong>{{ current.status | uppercase }}</strong>
+            ({{ current.isPublic ? 'Public' : 'Private' }})
+          </div>
+        }
+
+        <!-- Sleek Glassmorphic Header -->
+        <header class="viewer-header">
+          <div class="header-left">
+            <div class="brand-mark" aria-hidden="true">&#10045;</div>
+            <div class="viewer-title-block">
+              <h1 class="font-serif">{{ current.albumName }}</h1>
+              @if (current.subtitle || current.eventDate) {
+                <span class="viewer-meta">
+                  {{ current.subtitle }}{{ current.subtitle && current.eventDate ? ' · ' : '' }}{{ current.eventDate }}
+                </span>
+              }
+            </div>
+          </div>
+
+          <div class="viewer-controls">
+            <div class="nav-pill">
+              <button
+                class="nav-btn"
+                (click)="goToCover()"
+                [disabled]="currentPage() === 0"
+                title="Jump to Cover"
+              >
+                Cover
+              </button>
+              <button
+                class="nav-btn"
+                (click)="flipPrev()"
+                [disabled]="currentPage() <= 0"
+                title="Previous Page"
+              >
+                &larr; Prev
+              </button>
+              <span class="page-counter">
+                {{ currentPage() + 1 }} <span class="counter-sep">/</span> {{ totalPages() || 1 }}
+              </span>
+              <button
+                class="nav-btn nav-btn-accent"
+                (click)="flipNext()"
+                [disabled]="currentPage() >= totalPages() - 1"
+                title="Next Page"
+              >
+                Next &rarr;
+              </button>
+            </div>
+
+            <button
+              class="nav-btn fit-toggle-btn"
+              (click)="toggleImageFitMode()"
+              [title]="imageFitMode() === 'cover' ? 'Switch to Fit (uncropped)' : 'Switch to Fill (full page)'"
+            >
+              {{ imageFitMode() === 'cover' ? 'Fit: Fill' : 'Fit: Contain' }}
+            </button>
+
+            <button
+              class="nav-btn fit-toggle-btn"
+              (click)="toggleViewerCaptions(current)"
+              [title]="areCaptionsVisible(current) ? 'Hide captions' : 'Show captions'"
+            >
+              {{ areCaptionsVisible(current) ? 'Captions: On' : 'Captions: Off' }}
+            </button>
+
+            <button
+              class="icon-btn"
+              (click)="toggleFullscreen()"
+              [title]="isFullscreen() ? 'Exit Fullscreen' : 'Fullscreen'"
+            >
+              {{ isFullscreen() ? '⤓' : '⤢' }}
+            </button>
+          </div>
+        </header>
+
+        <!-- Flipbook Stage -->
+        <div class="stage">
+          <div #flipbookContainer class="flipbook-book">
+            <!-- Luxury Hardcover Front Cover -->
+            <div
+              class="flip-page cover-page"
+              [class.cover-full-bleed]="current.coverConfig?.layout === 'full-bleed'"
+              [class.cover-minimal]="current.coverConfig?.layout === 'minimal-typo'"
+              [style.background]="current.coverConfig?.bgColor || null"
+              [style.color]="current.coverConfig?.textColor || null"
+              data-density="hard"
+            >
+              <div class="book-spine" aria-hidden="true"></div>
+
+              @if (current.coverConfig?.layout === 'full-bleed' && current.coverImage) {
+                <img class="cover-bleed-bg" [src]="current.coverImage" [alt]="current.albumName" />
+                <div class="cover-bleed-overlay"></div>
+              }
+
+              <div class="cover-frame-outer">
+                <div class="cover-inner" [class.bleed-inner]="current.coverConfig?.layout === 'full-bleed'">
+                  <span class="corner tl"></span>
+                  <span class="corner tr"></span>
+                  <span class="corner bl"></span>
+                  <span class="corner br"></span>
+
+                  @if (current.coverConfig?.tag ?? 'Digital Keepsake') {
+                    <span class="cover-tag">{{ current.coverConfig?.tag ?? 'Digital Keepsake' }}</span>
+                  }
+
+                  @if (current.coverConfig?.layout === 'minimal-typo') {
+                    <div class="minimal-crest font-serif">
+                      <span>{{ (current.coverConfig?.title || current.albumName || 'A').charAt(0) }}</span>
+                    </div>
+                  }
+
+                  @if ((current.coverConfig?.layout || 'classic-framed') === 'classic-framed' && current.coverImage) {
+                    <div class="cover-photo-mat">
+                      <div class="cover-photo-frame">
+                        <img [src]="current.coverImage" [alt]="current.albumName" />
+                      </div>
+                    </div>
+                  }
+
+                  <div class="cover-copy-block">
+                    <h2 class="font-serif cover-title">{{ current.coverConfig?.title || current.albumName }}</h2>
+                    <div class="cover-divider" aria-hidden="true">
+                      <span class="line"></span>
+                      <span class="diamond">&#10045;</span>
+                      <span class="line"></span>
+                    </div>
+                    @if (current.coverConfig?.subtitle || current.subtitle) {
+                      <p class="cover-subtitle">{{ current.coverConfig?.subtitle || current.subtitle }}</p>
+                    }
+                    @if (current.eventDate) {
+                      <span class="cover-date">{{ current.eventDate }}</span>
+                    }
+                  </div>
+
+                  <span class="swipe-hint">Swipe or click Next to open &rarr;</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Intro / Dedication Page -->
+            <div class="flip-page intro-page">
+              <div class="page-inner centered-page">
+                <span class="ornament">&#10045;</span>
+                <h3 class="font-serif">{{ current.albumName }}</h3>
+                <p class="dedication-text">
+                  {{
+                    current.description ||
+                      'A curated collection of cherished memories, captured and shared for everyone to relive.'
+                  }}
+                </p>
+                <span class="creator-credit">Curated by {{ current.creatorName || 'QR Album' }}</span>
+              </div>
+            </div>
+
+            <!-- Media Pages (Photos, Videos, Audio) -->
+            @for (img of current.images; track img._id; let idx = $index) {
+              <div
+                class="flip-page photo-page"
+                [class.is-image-page]="!img.mediaType || img.mediaType === 'image'"
+                [class.fit-contain]="imageFitMode() === 'contain'"
+              >
+                <div class="page-inner">
+                  <div class="photo-frame">
+                    @if (img.mediaType === 'video') {
+                      <video
+                        [src]="img.url"
+                        controls
+                        playsinline
+                        preload="metadata"
+                        (mousedown)="$event.stopPropagation()"
+                        (touchstart)="$event.stopPropagation()"
+                      ></video>
+                    } @else if (img.mediaType === 'audio') {
+                      <div
+                        class="audio-page-box"
+                        (mousedown)="$event.stopPropagation()"
+                        (touchstart)="$event.stopPropagation()"
+                      >
+                        <span class="audio-ornament">&#9835;</span>
+                        <p class="audio-title font-serif">{{ img.caption || img.originalName || 'Audio Memory' }}</p>
+                        <audio [src]="img.url" controls preload="metadata"></audio>
+                      </div>
+                    } @else {
+                      <img [src]="img.url" [alt]="img.caption || 'Memory ' + (idx + 1)" />
+                    }
+                  </div>
+                  @if (!img.mediaType || img.mediaType === 'image') {
+                    @if (areCaptionsVisible(current) && img.captionStyle?.enabled !== false && (img.caption || img.description)) {
+                      <div
+                        class="editorial-caption-overlay"
+                        [class]="
+                          'editorial-caption-overlay pos-' +
+                          (img.captionStyle?.position || 'bottom-center') +
+                          ' align-' +
+                          (img.captionStyle?.align || 'center') +
+                          ' size-' +
+                          (img.captionStyle?.fontSize || 'lg') +
+                          ' weight-' +
+                          (img.captionStyle?.fontWeight || 'bold') +
+                          ' family-' +
+                          (img.captionStyle?.fontFamily || 'serif')
+                        "
+                        [style.color]="img.captionStyle?.color || '#ffffff'"
+                      >
+                        @if (img.caption) {
+                          <p class="editorial-caption-title">{{ img.caption }}</p>
+                        }
+                        @if (img.description) {
+                          <p class="editorial-caption-sub">{{ img.description }}</p>
+                        }
+                      </div>
+                    }
+                    <span class="photo-num image-page-num">{{ idx + 1 }}</span>
+                  } @else {
+                    <div
+                      class="photo-footer"
+                      [class.has-copy]="(img.caption && img.mediaType !== 'audio') || img.description"
+                    >
+                      <div class="photo-text">
+                        @if (img.caption && img.mediaType !== 'audio') {
+                          <p class="photo-caption font-serif">{{ img.caption }}</p>
+                        }
+                        @if (img.description) {
+                          <p class="photo-desc">{{ img.description }}</p>
+                        }
+                      </div>
+                      <span class="photo-num">{{ idx + 1 }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Luxury Hardcover Ending / Back Cover Page -->
+            <div
+              class="flip-page cover-page back-cover"
+              [style.background]="current.coverConfig?.bgColor || null"
+              [style.color]="current.coverConfig?.textColor || null"
+              data-density="hard"
+            >
+              <div class="book-spine" aria-hidden="true"></div>
+              <div class="cover-frame-outer">
+                <div class="cover-inner">
+                  <span class="corner tl"></span>
+                  <span class="corner tr"></span>
+                  <span class="corner bl"></span>
+                  <span class="corner br"></span>
+                  <span class="ornament back-ornament">&#10045;</span>
+                  <h2 class="font-serif cover-title">Thank You for Viewing</h2>
+                  <div class="cover-divider" aria-hidden="true">
+                    <span class="line"></span>
+                    <span class="diamond">&#10045;</span>
+                    <span class="line"></span>
+                  </div>
+                  <p class="cover-subtitle">{{ current.coverConfig?.title || current.albumName }}</p>
+                  @if (current.eventDate) {
+                    <span class="cover-date">{{ current.eventDate }}</span>
+                  }
+                  <a routerLink="/login" class="create-own-link">Create your own QR Album &rarr;</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Refined Viewer Footer -->
+        <footer class="viewer-footer">
+          <div class="progress-track">
+            <div class="progress-fill" [style.width.%]="progressPercent"></div>
+          </div>
+          <div class="footer-content">
+            <div class="footer-left">
+              <span>Curated by <strong>{{ current.creatorName || 'QR Album' }}</strong></span>
+              <span class="footer-dot">&middot;</span>
+              <span class="footer-hint">Use arrow keys or swipe corners to flip</span>
+            </div>
+            <div class="footer-right">
+              <span class="footer-brand">QR Album</span>
+              <a routerLink="/login" class="footer-cta">Create Yours &rarr;</a>
+            </div>
+          </div>
+        </footer>
+      }
+    }
+  }
+</div>

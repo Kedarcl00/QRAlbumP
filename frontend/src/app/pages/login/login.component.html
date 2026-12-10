@@ -1,0 +1,105 @@
+<div class="auth-shell">
+  <div class="auth-showcase">
+    <div class="brand-pill">QR Album Platform</div>
+    <h1 class="font-serif">Turn your cherished moments into a scannable digital flipbook.</h1>
+    <p class="showcase-sub">
+      Upload photographs, arrange them into a realistic page-turning album, and share a unique QR
+      code anyone can scan on mobile, tablet, or desktop.
+    </p>
+    <div class="showcase-highlights">
+      <div class="highlight-card">
+        <span class="highlight-title">StPageFlip Engine</span>
+        <span class="highlight-desc">Realistic page-turning with swipe &amp; cover pages</span>
+      </div>
+      <div class="highlight-card">
+        <span class="highlight-title">Multi-Client SaaS</span>
+        <span class="highlight-desc">Email OTP login, isolated albums &amp; own Cloudinary</span>
+      </div>
+      <div class="highlight-card">
+        <span class="highlight-title">Instant QR Sharing</span>
+        <span class="highlight-desc">Downloadable print-ready QR codes for every album</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="auth-card">
+    <div class="card-header">
+      <h2 class="font-serif">{{ step() === 'email' ? 'Sign in with Email OTP' : 'Enter Verification Code' }}</h2>
+      <p>
+        {{
+          step() === 'email'
+            ? 'New or returning creator? Enter your email to receive a one-time code.'
+            : 'We sent a 6-digit code to ' + email
+        }}
+      </p>
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-error">{{ error() }}</div>
+    }
+    @if (info()) {
+      <div class="alert alert-info">{{ info() }}</div>
+    }
+    @if (devOtp()) {
+      <div class="alert alert-success">
+        Dev Mode OTP: <strong>{{ devOtp() }}</strong>
+      </div>
+    }
+
+    @if (step() === 'email') {
+      <form (ngSubmit)="onRequestOtp()" class="auth-form">
+        <div class="field">
+          <label for="name">Your Name (optional for returning users)</label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            [(ngModel)]="name"
+            placeholder="e.g. Tirtha's Family"
+          />
+        </div>
+
+        <div class="field">
+          <label for="email">Email Address</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            [(ngModel)]="email"
+            placeholder="you@example.com"
+          />
+        </div>
+
+        <button class="btn btn-primary full-width" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Sending code...' : 'Send Verification Code' }}
+        </button>
+      </form>
+    } @else {
+      <form (ngSubmit)="onVerifyOtp()" class="auth-form">
+        <div class="field">
+          <label for="otp">6-Digit Code</label>
+          <input
+            id="otp"
+            name="otp"
+            type="text"
+            inputmode="numeric"
+            maxlength="6"
+            required
+            [(ngModel)]="otp"
+            placeholder="123456"
+            class="otp-input"
+          />
+        </div>
+
+        <button class="btn btn-primary full-width" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Verifying...' : 'Verify & Open Dashboard' }}
+        </button>
+
+        <button type="button" class="btn btn-secondary full-width" (click)="resetToEmail()">
+          Use a different email
+        </button>
+      </form>
+    }
+  </div>
+</div>

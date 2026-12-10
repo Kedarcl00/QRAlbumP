@@ -1,0 +1,268 @@
+<div class="dash-page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <span class="brand-name font-serif">QR Album</span>
+          <span class="brand-sub">Digital Flipbook Studio</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-secondary btn-sm" (click)="openCloudinaryModal()">
+          {{ auth.currentUser()?.cloudinaryConfigured ? 'Cloudinary Connected' : 'Connect Cloudinary' }}
+        </button>
+        <span class="user-badge">{{ auth.currentUser()?.email }}</span>
+        <button class="btn btn-secondary btn-sm" (click)="auth.logout()">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="dash-content">
+    <div class="dash-header">
+      <div>
+        <h1 class="font-serif">Your Digital Albums</h1>
+        <p class="subtitle">
+          Create interactive flipbooks, upload memories, and share them with a scannable QR code.
+        </p>
+      </div>
+      <button class="btn btn-primary" (click)="openCreateModal()">+ New Flip Album</button>
+    </div>
+
+    @if (toast()) {
+      <div class="alert alert-success">{{ toast() }}</div>
+    }
+    @if (error()) {
+      <div class="alert alert-error">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="empty-state">Loading your albums...</div>
+    } @else if (albums().length === 0) {
+      <div class="empty-state">
+        <h2 class="font-serif">No albums yet</h2>
+        <p>Start by creating your first QR-based digital flip album (like a birthday or wedding keepsake).</p>
+        <button class="btn btn-primary" (click)="openCreateModal()">Create Your First Album</button>
+      </div>
+    } @else {
+      <div class="album-grid">
+        @for (album of albums(); track album._id || album.id) {
+          <article class="album-card">
+            <div class="album-cover" [class]="'theme-' + album.theme">
+              @if (album.coverImage) {
+                <img [src]="album.coverImage" [alt]="album.albumName" />
+              } @else {
+                <div class="cover-placeholder font-serif">{{ album.albumName }}</div>
+              }
+              <span class="photo-count">{{ album.images.length }} items</span>
+              <div class="status-badges">
+                <span class="badge" [class.badge-draft]="album.status === 'draft'" [class.badge-pub]="album.status === 'published'">
+                  {{ album.status === 'published' ? 'Published' : 'Draft' }}
+                </span>
+                @if (!album.isPublic) {
+                  <span class="badge badge-priv">Private</span>
+                }
+                @if (album.isPasswordProtected) {
+                  <span class="badge badge-lock">Locked</span>
+                }
+              </div>
+            </div>
+
+            <div class="album-body">
+              <div class="album-meta-row">
+                <h3 class="font-serif">{{ album.albumName }}</h3>
+                <span class="views-pill">{{ album.views }} views</span>
+              </div>
+              @if (album.subtitle || album.eventDate) {
+                <p class="album-sub">
+                  {{ album.subtitle }}{{ album.subtitle && album.eventDate ? ' · ' : '' }}{{ album.eventDate }}
+                </p>
+              }
+
+              <div class="card-actions">
+                <a
+                  class="btn btn-primary btn-sm"
+                  [routerLink]="['/dashboard/album', album._id || album.id]"
+                >
+                  Manage Photos
+                </a>
+                <a
+                  class="btn btn-secondary btn-sm"
+                  [routerLink]="['/album', album.publicSlug]"
+                  [queryParams]="album.status === 'draft' || !album.isPublic ? { preview: 'true' } : {}"
+                  target="_blank"
+                >
+                  {{ album.status === 'published' && album.isPublic ? 'View Flipbook' : 'Preview' }}
+                </a>
+                <button class="btn btn-secondary btn-sm" (click)="openQrModal(album)">
+                  QR Code
+                </button>
+                <button class="btn btn-danger btn-sm" (click)="deleteAlbum(album)">
+                  Delete
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </main>
+</div>
+
+<!-- Create Album Modal -->
+@if (showCreateModal()) {
+  <div class="modal-backdrop" (click)="showCreateModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <h2 class="font-serif">Create New Flip Album</h2>
+      <form (ngSubmit)="createAlbum()" class="modal-form">
+        <div class="field">
+          <label for="albumName">Album Title *</label>
+          <input
+            id="albumName"
+            name="albumName"
+            required
+            [(ngModel)]="newAlbumName"
+            placeholder="e.g. Tirtha Turns One!"
+          />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="subtitle">Subtitle</label>
+            <input
+              id="subtitle"
+              name="subtitle"
+              [(ngModel)]="newSubtitle"
+              placeholder="e.g. First Birthday Memories"
+            />
+          </div>
+          <div class="field">
+            <label for="eventDate">Event Date</label>
+            <input
+              id="eventDate"
+              name="eventDate"
+              [(ngModel)]="newEventDate"
+              placeholder="e.g. 15 May 2026"
+            />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="theme">Book Theme</label>
+          <select id="theme" name="theme" [(ngModel)]="newTheme">
+            <option value="classic-ivory">Classic Ivory</option>
+            <option value="midnight-gold">Midnight Gold</option>
+            <option value="rose-blush">Rose Blush</option>
+            <option value="sage-garden">Sage Garden</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="description">Description / Dedication</label>
+          <textarea
+            id="description"
+            name="description"
+            rows="2"
+            [(ngModel)]="newDescription"
+            placeholder="A short note shown on the album opening..."
+          ></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="showCreateModal.set(false)">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="creating()">
+            {{ creating() ? 'Creating...' : 'Create Album' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- QR Code Share Modal -->
+@if (qrAlbum(); as album) {
+  <div class="modal-backdrop" (click)="qrAlbum.set(null)">
+    <div class="modal-card qr-modal" (click)="$event.stopPropagation()">
+      <h2 class="font-serif">{{ album.albumName }}</h2>
+      <p class="subtitle">Scan this QR code on any phone or tablet to open the digital flipbook.</p>
+
+      @if (album.qrCode) {
+        <img class="qr-preview" [src]="album.qrCode" [alt]="album.albumName + ' QR Code'" />
+      }
+
+      <div class="share-url-box">
+        <code>{{ getViewerUrl(album) }}</code>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" (click)="copyShareLink(album)">
+          {{ copied() ? 'Link Copied!' : 'Copy Link' }}
+        </button>
+        <button class="btn btn-primary" (click)="downloadQr(album)">
+          Download QR PNG
+        </button>
+        <button class="btn btn-secondary" (click)="qrAlbum.set(null)">Close</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Per-Customer Cloudinary Modal -->
+@if (showCloudinaryModal()) {
+  <div class="modal-backdrop" (click)="showCloudinaryModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <h2 class="font-serif">Cloudinary Storage Settings</h2>
+      <p class="subtitle">
+        Connect your own Cloudinary account for isolated photo storage. Your API secret is encrypted
+        and stored strictly on the backend.
+      </p>
+
+      <form (ngSubmit)="saveCloudinary()" class="modal-form">
+        <div class="field">
+          <label for="cloudName">Cloud Name</label>
+          <input
+            id="cloudName"
+            name="cloudName"
+            [(ngModel)]="cloudName"
+            placeholder="e.g. my-studio-cloud"
+          />
+        </div>
+        <div class="field">
+          <label for="apiKey">API Key</label>
+          <input
+            id="apiKey"
+            name="apiKey"
+            [(ngModel)]="apiKey"
+            placeholder="Cloudinary API Key"
+          />
+        </div>
+        <div class="field">
+          <label for="apiSecret">API Secret</label>
+          <input
+            id="apiSecret"
+            name="apiSecret"
+            type="password"
+            [(ngModel)]="apiSecret"
+            placeholder="Leave blank to keep existing secret"
+          />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" name="cloudinaryEnabled" [(ngModel)]="cloudinaryEnabled" />
+          <span>Use my custom Cloudinary account for uploads</span>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="showCloudinaryModal.set(false)">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="savingCloudinary()">
+            {{ savingCloudinary() ? 'Saving...' : 'Save Credentials' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
