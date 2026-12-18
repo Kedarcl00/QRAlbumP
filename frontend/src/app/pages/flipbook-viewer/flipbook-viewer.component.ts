@@ -5,6 +5,7 @@ import {
   OnDestroy,
   OnInit,
   ViewChild,
+  computed,
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -12,7 +13,12 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PageFlip } from 'page-flip';
 import { AlbumService } from '../../services/album.service';
-import { Album } from '../../models/album.model';
+import { Album, AlbumImage } from '../../models/album.model';
+import {
+  FlipbookPageGroup,
+  ImageOrientation,
+  buildFlipbookPages,
+} from './flipbook-layout.util';
 
 @Component({
   selector: 'app-flipbook-viewer',
@@ -36,6 +42,19 @@ export class FlipbookViewerComponent implements OnInit, OnDestroy {
   isFullscreen = signal(false);
   imageFitMode = signal<'cover' | 'contain'>('cover');
   captionsVisibleOverride = signal<boolean | null>(null);
+  orientationMap = signal<Record<string, ImageOrientation>>({});
+  sampledColorsMap = signal<Record<string, [number, number, number]>>({});
+
+  computedPages = computed<FlipbookPageGroup[]>(() => {
+    const current = this.album();
+    if (!current) return [];
+    return buildFlipbookPages(
+      current.images || [],
+      this.orientationMap(),
+      current.theme || 'classic-ivory',
+      this.sampledColorsMap()
+    );
+  });
 
   private slug = '';
   private pageFlip: PageFlip | null = null;
@@ -59,7 +78,7 @@ export class FlipbookViewerComponent implements OnInit, OnDestroy {
         this.album.set({ ...data, images: safeImages });
         this.loading.set(false);
         if (!data.locked) {
-          this.scheduleFlipbookInit();
+          this.prepareMediaLayout(safeImages);
         }
       },
       error: (err) => {
@@ -89,7 +108,7 @@ export class FlipbookViewerComponent implements OnInit, OnDestroy {
         this.unlocking.set(false);
         const safeImages = Array.isArray(data?.images) ? data.images : [];
         this.album.set({ ...data, locked: false, images: safeImages });
-        this.scheduleFlipbookInit();
+        this.prepareMediaLayout(safeImages);
       },
       error: (err) => {
         this.unlocking.set(false);
@@ -171,6 +190,94 @@ export class FlipbookViewerComponent implements OnInit, OnDestroy {
   @HostListener('document:fullscreenchange')
   onFullscreenChange() {
     this.isFullscreen.set(Boolean(document.fullscreenElement));
+  }
+
+  private prepareMediaLayout(images: AlbumImage[]) {
+    const imageItems = images.filter((img) => !img.mediaType || img.mediaType === 'image');
+    if (imageItems.length === 0) {
+      this.scheduleFlipbookInit();
+      return;
+    }
+
+    const nextOrientations: Record<string, ImageOrientation> = {};
+    const nextColors: Record<string, [number, number, number]> = {};
+
+    const probeImage = (item: AlbumImage): Promise<void> =>
+      new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+        };
+
+        const timer = setTimeout(finish, 1500);
+
+        const recordLoaded = (el: HTMLImageElement, canSample: boolean) => {
+          clearTimeout(timer);
+          if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+            if (el.naturalWidth > el.naturalHeight) {
+              nextOrientations[item._id] = 'landscape';
+            } else if (el.naturalWidth === el.naturalHeight) {
+              nextOrientations[item._id] = 'square';
+            } else {
+              nextOrientations[item._id] = 'portrait';
+            }
+
+            if (canSample) {
+              const rgb = this.sampleDominantRgb(el);
+              if (rgb) nextColors[item._id] = rgb;
+            }
+          }
+          finish();
+        };
+
+        const corsImg = new Image();
+        corsImg.crossOrigin = 'anonymous';
+        corsImg.onload = () => recordLoaded(corsImg, true);
+        corsImg.onerror = () => {
+          // Retry without crossOrigin so orientation is still detected even if CORS blocks canvas sampling
+          const plainImg = new Image();
+          plainImg.onload = () => recordLoaded(plainImg, false);
+          plainImg.onerror = () => {
+            clearTimeout(timer);
+            finish();
+          };
+          plainImg.src = item.url;
+        };
+        corsImg.src = item.url;
+      });
+
+    Promise.all(imageItems.map(probeImage)).then(() => {
+      this.orientationMap.set(nextOrientations);
+      this.sampledColorsMap.set(nextColors);
+      this.scheduleFlipbookInit();
+    });
+  }
+
+  private sampleDominantRgb(img: HTMLImageElement): [number, number, number] | null {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 12;
+      canvas.height = 12;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, 12, 12);
+      const data = ctx.getImageData(0, 0, 12, 12).data;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      const count = data.length / 4;
+      for (let i = 0; i < data.length; i += 4) {
+        r += data[i];
+        g += data[i + 1];
+        b += data[i + 2];
+      }
+      return [Math.round(r / count), Math.round(g / count), Math.round(b / count)];
+    } catch {
+      return null;
+    }
   }
 
   private scheduleFlipbookInit() {

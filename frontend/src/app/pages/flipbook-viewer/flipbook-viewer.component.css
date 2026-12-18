@@ -566,6 +566,60 @@
   object-position: center;
 }
 
+/* Stacked Dual-Landscape Page with Border Padding & Adaptive Color Background */
+.photo-page.is-image-page.is-landscape-pair .dual-landscape-inner {
+  padding: 20px 18px;
+  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+.dual-photo-slot {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  border-radius: 10px;
+  padding: 6px;
+  border: 1.5px solid rgba(139, 94, 60, 0.22);
+  background: #fffdf9;
+  box-shadow: 0 10px 24px rgba(15, 12, 10, 0.14);
+  overflow: hidden;
+  display: flex;
+}
+
+.dual-photo-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dual-photo-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.photo-page.is-image-page.is-landscape-pair.fit-contain .dual-photo-frame {
+  background: #14110f;
+}
+
+.photo-page.is-image-page.is-landscape-pair.fit-contain .dual-photo-frame img {
+  object-fit: contain;
+}
+
+.dual-page-num {
+  right: 14px;
+  bottom: 10px;
+}
+
 .photo-page.is-image-page .photo-footer {
   position: absolute;
   left: 0;

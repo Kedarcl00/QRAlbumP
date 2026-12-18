@@ -198,83 +198,138 @@
               </div>
             </div>
 
-            <!-- Media Pages (Photos, Videos, Audio) -->
-            @for (img of current.images; track img._id; let idx = $index) {
-              <div
-                class="flip-page photo-page"
-                [class.is-image-page]="!img.mediaType || img.mediaType === 'image'"
-                [class.fit-contain]="imageFitMode() === 'contain'"
-              >
-                <div class="page-inner">
-                  <div class="photo-frame">
-                    @if (img.mediaType === 'video') {
-                      <video
-                        [src]="img.url"
-                        controls
-                        playsinline
-                        preload="metadata"
-                        (mousedown)="$event.stopPropagation()"
-                        (touchstart)="$event.stopPropagation()"
-                      ></video>
-                    } @else if (img.mediaType === 'audio') {
+            <!-- Media Pages (Photos, Paired Landscape Photos, Videos, Audio) -->
+            @for (page of computedPages(); track page.key) {
+              @if (page.type === 'landscape-pair') {
+                <div
+                  class="flip-page photo-page is-image-page is-landscape-pair"
+                  [class.fit-contain]="imageFitMode() === 'contain'"
+                  [style.background]="page.colorCombo?.background || null"
+                >
+                  <div class="page-inner dual-landscape-inner">
+                    @for (img of page.items; track img._id; let subIdx = $index) {
                       <div
-                        class="audio-page-box"
-                        (mousedown)="$event.stopPropagation()"
-                        (touchstart)="$event.stopPropagation()"
+                        class="dual-photo-slot"
+                        [style.borderColor]="page.colorCombo?.frameBorder || null"
+                        [style.background]="page.colorCombo?.frameBg || null"
                       >
-                        <span class="audio-ornament">&#9835;</span>
-                        <p class="audio-title font-serif">{{ img.caption || img.originalName || 'Audio Memory' }}</p>
-                        <audio [src]="img.url" controls preload="metadata"></audio>
+                        <div class="dual-photo-frame">
+                          <img [src]="img.url" [alt]="img.caption || 'Memory ' + (page.startIndex + subIdx + 1)" />
+                        </div>
+                        @if (areCaptionsVisible(current) && img.captionStyle?.enabled !== false && (img.caption || img.description)) {
+                          <div
+                            class="editorial-caption-overlay"
+                            [class]="
+                              'editorial-caption-overlay pos-' +
+                              (img.captionStyle?.position || 'bottom-center') +
+                              ' align-' +
+                              (img.captionStyle?.align || 'center') +
+                              ' size-' +
+                              (img.captionStyle?.fontSize || 'sm') +
+                              ' weight-' +
+                              (img.captionStyle?.fontWeight || 'bold') +
+                              ' family-' +
+                              (img.captionStyle?.fontFamily || 'serif')
+                            "
+                            [style.color]="img.captionStyle?.color || '#ffffff'"
+                          >
+                            @if (img.caption) {
+                              <p class="editorial-caption-title">{{ img.caption }}</p>
+                            }
+                            @if (img.description) {
+                              <p class="editorial-caption-sub">{{ img.description }}</p>
+                            }
+                          </div>
+                        }
                       </div>
+                    }
+                    <span
+                      class="photo-num image-page-num dual-page-num"
+                      [style.background]="page.colorCombo?.badgeBg || null"
+                    >
+                      {{ page.startIndex + 1 }}&ndash;{{ page.startIndex + 2 }}
+                    </span>
+                  </div>
+                </div>
+              } @else {
+                @let img = page.items[0];
+                @let idx = page.startIndex;
+                <div
+                  class="flip-page photo-page"
+                  [class.is-image-page]="!img.mediaType || img.mediaType === 'image'"
+                  [class.fit-contain]="imageFitMode() === 'contain'"
+                >
+                  <div class="page-inner">
+                    <div class="photo-frame">
+                      @if (img.mediaType === 'video') {
+                        <video
+                          [src]="img.url"
+                          controls
+                          playsinline
+                          preload="metadata"
+                          (mousedown)="$event.stopPropagation()"
+                          (touchstart)="$event.stopPropagation()"
+                        ></video>
+                      } @else if (img.mediaType === 'audio') {
+                        <div
+                          class="audio-page-box"
+                          (mousedown)="$event.stopPropagation()"
+                          (touchstart)="$event.stopPropagation()"
+                        >
+                          <span class="audio-ornament">&#9835;</span>
+                          <p class="audio-title font-serif">{{ img.caption || img.originalName || 'Audio Memory' }}</p>
+                          <audio [src]="img.url" controls preload="metadata"></audio>
+                        </div>
+                      } @else {
+                        <img [src]="img.url" [alt]="img.caption || 'Memory ' + (idx + 1)" />
+                      }
+                    </div>
+                    @if (!img.mediaType || img.mediaType === 'image') {
+                      @if (areCaptionsVisible(current) && img.captionStyle?.enabled !== false && (img.caption || img.description)) {
+                        <div
+                          class="editorial-caption-overlay"
+                          [class]="
+                            'editorial-caption-overlay pos-' +
+                            (img.captionStyle?.position || 'bottom-center') +
+                            ' align-' +
+                            (img.captionStyle?.align || 'center') +
+                            ' size-' +
+                            (img.captionStyle?.fontSize || 'lg') +
+                            ' weight-' +
+                            (img.captionStyle?.fontWeight || 'bold') +
+                            ' family-' +
+                            (img.captionStyle?.fontFamily || 'serif')
+                          "
+                          [style.color]="img.captionStyle?.color || '#ffffff'"
+                        >
+                          @if (img.caption) {
+                            <p class="editorial-caption-title">{{ img.caption }}</p>
+                          }
+                          @if (img.description) {
+                            <p class="editorial-caption-sub">{{ img.description }}</p>
+                          }
+                        </div>
+                      }
+                      <span class="photo-num image-page-num">{{ idx + 1 }}</span>
                     } @else {
-                      <img [src]="img.url" [alt]="img.caption || 'Memory ' + (idx + 1)" />
+                      <div
+                        class="photo-footer"
+                        [class.has-copy]="(img.caption && img.mediaType !== 'audio') || img.description"
+                      >
+                        <div class="photo-text">
+                          @if (img.caption && img.mediaType !== 'audio') {
+                            <p class="photo-caption font-serif">{{ img.caption }}</p>
+                          }
+                          @if (img.description) {
+                            <p class="photo-desc">{{ img.description }}</p>
+                          }
+                        </div>
+                        <span class="photo-num">{{ idx + 1 }}</span>
+                      </div>
                     }
                   </div>
-                  @if (!img.mediaType || img.mediaType === 'image') {
-                    @if (areCaptionsVisible(current) && img.captionStyle?.enabled !== false && (img.caption || img.description)) {
-                      <div
-                        class="editorial-caption-overlay"
-                        [class]="
-                          'editorial-caption-overlay pos-' +
-                          (img.captionStyle?.position || 'bottom-center') +
-                          ' align-' +
-                          (img.captionStyle?.align || 'center') +
-                          ' size-' +
-                          (img.captionStyle?.fontSize || 'lg') +
-                          ' weight-' +
-                          (img.captionStyle?.fontWeight || 'bold') +
-                          ' family-' +
-                          (img.captionStyle?.fontFamily || 'serif')
-                        "
-                        [style.color]="img.captionStyle?.color || '#ffffff'"
-                      >
-                        @if (img.caption) {
-                          <p class="editorial-caption-title">{{ img.caption }}</p>
-                        }
-                        @if (img.description) {
-                          <p class="editorial-caption-sub">{{ img.description }}</p>
-                        }
-                      </div>
-                    }
-                    <span class="photo-num image-page-num">{{ idx + 1 }}</span>
-                  } @else {
-                    <div
-                      class="photo-footer"
-                      [class.has-copy]="(img.caption && img.mediaType !== 'audio') || img.description"
-                    >
-                      <div class="photo-text">
-                        @if (img.caption && img.mediaType !== 'audio') {
-                          <p class="photo-caption font-serif">{{ img.caption }}</p>
-                        }
-                        @if (img.description) {
-                          <p class="photo-desc">{{ img.description }}</p>
-                        }
-                      </div>
-                      <span class="photo-num">{{ idx + 1 }}</span>
-                    </div>
-                  }
                 </div>
-              </div>
+              }
             }
 
             <!-- Luxury Hardcover Ending / Back Cover Page -->
