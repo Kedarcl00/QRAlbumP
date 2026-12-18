@@ -17,6 +17,7 @@ import { Album, AlbumImage } from '../../models/album.model';
 import {
   FlipbookPageGroup,
   ImageOrientation,
+  buildDownloadFilename,
   buildFlipbookPages,
 } from './flipbook-layout.util';
 
@@ -44,6 +45,14 @@ export class FlipbookViewerComponent implements OnInit, OnDestroy {
   captionsVisibleOverride = signal<boolean | null>(null);
   orientationMap = signal<Record<string, ImageOrientation>>({});
   sampledColorsMap = signal<Record<string, [number, number, number]>>({});
+  downloadingImageId = signal<string | null>(null);
+  downloadingAllProgress = signal<{ current: number; total: number } | null>(null);
+
+  downloadableImages = computed<AlbumImage[]>(() => {
+    const current = this.album();
+    if (!current?.images) return [];
+    return current.images.filter((img) => !img.mediaType || img.mediaType === 'image');
+  });
 
   computedPages = computed<FlipbookPageGroup[]>(() => {
     const current = this.album();
@@ -185,6 +194,64 @@ export class FlipbookViewerComponent implements OnInit, OnDestroy {
 
   toggleViewerCaptions(album: Album) {
     this.captionsVisibleOverride.set(!this.areCaptionsVisible(album));
+  }
+
+  async downloadImage(img: AlbumImage, index: number, event?: Event) {
+    event?.stopPropagation();
+    event?.preventDefault();
+    if (this.downloadingImageId() === img._id) return;
+
+    this.downloadingImageId.set(img._id);
+    try {
+      await this.triggerBrowserDownload(img, index);
+    } finally {
+      this.downloadingImageId.set(null);
+    }
+  }
+
+  async downloadAllImages() {
+    const images = this.downloadableImages();
+    if (images.length === 0 || this.downloadingAllProgress()) return;
+
+    this.downloadingAllProgress.set({ current: 0, total: images.length });
+    try {
+      for (let i = 0; i < images.length; i += 1) {
+        this.downloadingAllProgress.set({ current: i + 1, total: images.length });
+        await this.triggerBrowserDownload(images[i], i);
+        if (i < images.length - 1) {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+    } finally {
+      this.downloadingAllProgress.set(null);
+    }
+  }
+
+  private async triggerBrowserDownload(img: AlbumImage, index: number) {
+    try {
+      const response = await fetch(img.url, { mode: 'cors' });
+      if (!response.ok) throw new Error('Fetch failed');
+      const blob = await response.blob();
+      const filename = buildDownloadFilename(img, index, blob.type);
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    } catch {
+      // Fallback if CORS prevents blob fetch
+      const link = document.createElement('a');
+      link.href = img.url;
+      link.download = buildDownloadFilename(img, index);
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
   }
 
   @HostListener('document:fullscreenchange')

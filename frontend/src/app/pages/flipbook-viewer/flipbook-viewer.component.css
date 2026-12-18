@@ -566,13 +566,9 @@
   object-position: center;
 }
 
-/* Stacked Dual-Landscape Page with Border Padding & Adaptive Color Background */
-.photo-page.is-image-page.is-landscape-pair .dual-landscape-inner {
+.is-landscape-pair .dual-landscape-inner {
   padding: 20px 18px;
   gap: 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   box-sizing: border-box;
 }
 
@@ -586,7 +582,6 @@
   background: #fffdf9;
   box-shadow: 0 10px 24px rgba(15, 12, 10, 0.14);
   overflow: hidden;
-  display: flex;
 }
 
 .dual-photo-frame {
@@ -594,9 +589,6 @@
   height: 100%;
   border-radius: 6px;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .dual-photo-frame img {
@@ -604,20 +596,45 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
 }
 
-.photo-page.is-image-page.is-landscape-pair.fit-contain .dual-photo-frame {
+.is-landscape-pair.fit-contain .dual-photo-frame {
   background: #14110f;
 }
 
-.photo-page.is-image-page.is-landscape-pair.fit-contain .dual-photo-frame img {
+.is-landscape-pair.fit-contain .dual-photo-frame img {
   object-fit: contain;
 }
 
 .dual-page-num {
   right: 14px;
   bottom: 10px;
+}
+
+.photo-download-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(18, 15, 12, 0.65);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.photo-download-btn:hover:not(:disabled) {
+  background: rgba(18, 15, 12, 0.88);
+}
+
+.photo-download-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
 }
 
 .photo-page.is-image-page .photo-footer {

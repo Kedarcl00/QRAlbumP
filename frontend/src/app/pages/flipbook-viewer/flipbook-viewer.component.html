@@ -109,6 +109,21 @@
               {{ areCaptionsVisible(current) ? 'Captions: On' : 'Captions: Off' }}
             </button>
 
+            @if (downloadableImages().length > 0) {
+              <button
+                class="nav-btn fit-toggle-btn download-all-btn"
+                (click)="downloadAllImages()"
+                [disabled]="downloadingAllProgress() !== null"
+                title="Download all photos in this album"
+              >
+                @if (downloadingAllProgress(); as progress) {
+                  Downloading {{ progress.current }}/{{ progress.total }}...
+                } @else {
+                  &darr; Download All ({{ downloadableImages().length }})
+                }
+              </button>
+            }
+
             <button
               class="icon-btn"
               (click)="toggleFullscreen()"
@@ -216,6 +231,19 @@
                         <div class="dual-photo-frame">
                           <img [src]="img.url" [alt]="img.caption || 'Memory ' + (page.startIndex + subIdx + 1)" />
                         </div>
+                        <button
+                          type="button"
+                          class="photo-download-btn"
+                          [class.is-downloading]="downloadingImageId() === img._id"
+                          [disabled]="downloadingImageId() === img._id"
+                          (mousedown)="$event.stopPropagation()"
+                          (touchstart)="$event.stopPropagation()"
+                          (click)="downloadImage(img, page.startIndex + subIdx, $event)"
+                          title="Download this photo"
+                          aria-label="Download this photo"
+                        >
+                          {{ downloadingImageId() === img._id ? '...' : '↓' }}
+                        </button>
                         @if (areCaptionsVisible(current) && img.captionStyle?.enabled !== false && (img.caption || img.description)) {
                           <div
                             class="editorial-caption-overlay"
@@ -285,6 +313,19 @@
                       }
                     </div>
                     @if (!img.mediaType || img.mediaType === 'image') {
+                      <button
+                        type="button"
+                        class="photo-download-btn"
+                        [class.is-downloading]="downloadingImageId() === img._id"
+                        [disabled]="downloadingImageId() === img._id"
+                        (mousedown)="$event.stopPropagation()"
+                        (touchstart)="$event.stopPropagation()"
+                        (click)="downloadImage(img, idx, $event)"
+                        title="Download this photo"
+                        aria-label="Download this photo"
+                      >
+                        {{ downloadingImageId() === img._id ? '...' : '↓' }}
+                      </button>
                       @if (areCaptionsVisible(current) && img.captionStyle?.enabled !== false && (img.caption || img.description)) {
                         <div
                           class="editorial-caption-overlay"

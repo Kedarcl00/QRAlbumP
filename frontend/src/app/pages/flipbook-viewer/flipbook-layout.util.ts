@@ -157,6 +157,29 @@ export function getThemeColorCombo(theme: AlbumTheme = 'classic-ivory', pairInde
 }
 
 /**
+ * Produces a clean, safe local filename for downloading an album image.
+ */
+export function buildDownloadFilename(img: AlbumImage, index: number, mimeTypeOverride?: string): string {
+  const rawName = (img.originalName || img.caption || `photo-${index + 1}`).trim();
+  const safeBase = rawName
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || `photo-${index + 1}`;
+
+  const mime = (mimeTypeOverride || img.mimeType || '').toLowerCase();
+  let ext = 'jpg';
+  if (mime.includes('png')) ext = 'png';
+  else if (mime.includes('webp')) ext = 'webp';
+  else if (mime.includes('gif')) ext = 'gif';
+  else {
+    const match = (img.originalName || img.url || '').match(/\.(jpe?g|png|webp|gif)(?:[?#].*)?$/i);
+    if (match) ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+  }
+
+  return `${safeBase}.${ext}`;
+}
+
+/**
  * Groups consecutive landscape images in pairs so two consecutive landscape
  * images share one flipbook page with padded background framing.
  */
