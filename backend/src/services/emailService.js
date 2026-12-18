@@ -1,31 +1,60 @@
 const nodemailer = require('nodemailer');
 
-function createTransporter() {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+const BREVO_SMTP_HOST = 'smtp-relay.brevo.com';
+const BREVO_SMTP_PORT = 587;
+
+function getSmtpConfig(env = process.env) {
+  const provider = String(env.SMTP_PROVIDER || '').trim().toLowerCase();
+  const user = String(env.SMTP_USER || env.BREVO_SMTP_USER || '').trim();
+  const pass = String(env.SMTP_PASS || env.BREVO_SMTP_KEY || env.BREVO_SMTP_PASS || '').trim();
+
+  let host = String(env.SMTP_HOST || '').trim();
+  if (!host && (provider === 'brevo' || env.BREVO_SMTP_KEY || env.BREVO_SMTP_USER)) {
+    host = BREVO_SMTP_HOST;
+  }
+
+  if (!host || !user || !pass) {
+    return null;
+  }
+
+  const port = Number(env.SMTP_PORT || BREVO_SMTP_PORT);
+  const secure = env.SMTP_SECURE === 'true' || port === 465;
+  const from = String(env.SMTP_FROM || '').trim() || `QR Album <${user}>`;
+
+  return {
+    provider: provider || (host.includes('brevo.com') ? 'brevo' : 'custom'),
+    host,
+    port,
+    secure,
+    auth: { user, pass },
+    from,
+  };
+}
+
+function createTransporter(config = getSmtpConfig()) {
+  if (!config) {
     return null;
   }
 
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    auth: config.auth,
   });
 }
 
-async function sendOtpEmail({ to, otp, name }) {
-  const transporter = createTransporter();
-  if (!transporter) {
+async function sendOtpEmail({ to, otp, name }, deps = {}) {
+  const config = deps.config !== undefined ? deps.config : getSmtpConfig();
+  const transporter = deps.transporter !== undefined ? deps.transporter : createTransporter(config);
+
+  if (!transporter || !config) {
     console.log(`\n[DEV OTP] Email: ${to} | Name: ${name || 'User'} | OTP: ${otp}\n`);
     return { delivered: false, devMode: true };
   }
 
-  const from = process.env.SMTP_FROM || 'QR Album <noreply@qralbum.app>';
   await transporter.sendMail({
-    from,
+    from: config.from,
     to,
     subject: 'Your QR Album Verification Code',
     text: `Hello ${name || 'there'},\n\nYour verification code is: ${otp}\nThis code expires in 10 minutes.\n\n— QR Album`,
@@ -42,7 +71,13 @@ async function sendOtpEmail({ to, otp, name }) {
     `,
   });
 
-  return { delivered: true, devMode: false };
+  return { delivered: true, devMode: false, provider: config.provider };
 }
 
-module.exports = { sendOtpEmail };
+module.exports = {
+  BREVO_SMTP_HOST,
+  BREVO_SMTP_PORT,
+  getSmtpConfig,
+  createTransporter,
+  sendOtpEmail,
+};
