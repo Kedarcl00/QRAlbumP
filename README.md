@@ -43,10 +43,26 @@ qralbum/
 ```bash
 cd backend
 cp .env.example .env
-# Edit .env and set MONGODB_URI (and optionally Cloudinary / SMTP credentials)
+# Edit .env and set MONGODB_URI (and optionally Cloudinary / Brevo SMTP credentials)
 npm install
 npm run dev
 ```
+
+#### Email OTP via Brevo SMTP (Free Tier)
+
+1. Create a free account at [Brevo](https://www.brevo.com/) and verify your sender email address under **Senders, Domains & Dedicated IPs**.
+2. Go to **SMTP & API → SMTP** and generate an SMTP key.
+3. Set these variables in `backend/.env`:
+   ```env
+   SMTP_PROVIDER=brevo
+   SMTP_HOST=smtp-relay.brevo.com
+   SMTP_PORT=587
+   SMTP_SECURE=false
+   SMTP_USER=your-brevo-smtp-login
+   SMTP_PASS=your-brevo-smtp-key
+   SMTP_FROM=QR Album <your-verified-sender@example.com>
+   ```
+   *(If `SMTP_USER` / `SMTP_PASS` are left empty in development, OTPs are logged to the backend console.)*
 
 Run backend unit tests:
 ```bash
@@ -79,3 +95,4 @@ Open `http://localhost:4200` in your browser.
 # QRAlbumP
 # QRAlbumP
 # QRAlbumP
+# Echo
