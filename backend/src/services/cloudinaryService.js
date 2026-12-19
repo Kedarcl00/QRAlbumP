@@ -34,6 +34,28 @@ function resolveCloudinaryCredentials(user) {
   return null;
 }
 
+async function verifyCloudinaryCredentials({ cloudName, apiKey, apiSecret }) {
+  try {
+    await cloudinary.api.ping({
+      cloud_name: cloudName,
+      api_key: apiKey,
+      api_secret: apiSecret,
+    });
+    return { valid: true };
+  } catch (err) {
+    const status = err?.error?.http_code || err?.http_code;
+    const rawMsg = err?.error?.message || err?.message || 'Cloudinary rejected these credentials.';
+    return {
+      valid: false,
+      status,
+      message:
+        status === 401 || status === 403
+          ? `Cloudinary rejected these credentials (${status}): please double-check your Cloud Name, API Key, API Secret, and make sure your Cloudinary account email is verified.`
+          : `Could not verify Cloudinary credentials: ${rawMsg}`,
+    };
+  }
+}
+
 /**
  * Upload a media buffer (image, video, or audio) to Cloudinary (customer-specific or platform default),
  * or fall back to local /uploads storage in development when Cloudinary is not configured.
@@ -42,22 +64,27 @@ async function uploadMediaBuffer({ buffer, originalName, albumSlug, user, baseUr
   const creds = resolveCloudinaryCredentials(user);
 
   if (creds) {
-    const client = cloudinary;
-    client.config({
-      cloud_name: creds.cloud_name,
-      api_key: creds.api_key,
-      api_secret: creds.api_secret,
-      secure: true,
-    });
-
     const result = await new Promise((resolve, reject) => {
-      const stream = client.uploader.upload_stream(
+      const stream = cloudinary.uploader.upload_stream(
         {
+          cloud_name: creds.cloud_name,
+          api_key: creds.api_key,
+          api_secret: creds.api_secret,
+          secure: true,
           folder: `qralbum/${user._id}/${albumSlug}`,
           resource_type: 'auto',
         },
         (error, uploadResult) => {
-          if (error) return reject(error);
+          if (error) {
+            const httpCode = error.http_code || error.error?.http_code;
+            const wrapped = new Error(
+              httpCode === 401 || httpCode === 403
+                ? `Cloudinary upload rejected (${httpCode}): please verify or disable your Cloudinary settings in the Dashboard.`
+                : `Cloudinary upload failed: ${error.message || 'Unknown error'}`
+            );
+            wrapped.statusCode = httpCode === 401 || httpCode === 403 ? 400 : 502;
+            return reject(wrapped);
+          }
           return resolve(uploadResult);
         }
       );
@@ -107,20 +134,21 @@ async function deleteImageAsset({ publicId, storageType, user, mediaType = 'imag
   const creds = resolveCloudinaryCredentials(user);
   if (!creds) return;
 
-  cloudinary.config({
-    cloud_name: creds.cloud_name,
-    api_key: creds.api_key,
-    api_secret: creds.api_secret,
-    secure: true,
-  });
-
   const resourceType = mediaType === 'video' || mediaType === 'audio' ? 'video' : 'image';
-  await cloudinary.uploader.destroy(publicId, { resource_type: resourceType }).catch((err) => {
-    console.warn(`Cloudinary destroy warning for ${publicId}:`, err.message);
-  });
+  await cloudinary.uploader
+    .destroy(publicId, {
+      resource_type: resourceType,
+      cloud_name: creds.cloud_name,
+      api_key: creds.api_key,
+      api_secret: creds.api_secret,
+    })
+    .catch((err) => {
+      console.warn(`Cloudinary destroy warning for ${publicId}:`, err.message);
+    });
 }
 
 module.exports = {
+  verifyCloudinaryCredentials,
   uploadMediaBuffer,
   uploadImageBuffer: uploadMediaBuffer,
   deleteImageAsset,

@@ -1,6 +1,7 @@
 const User = require('../models/User');
-const { generateOtp, hashOtp, encryptText } = require('../utils/crypto');
+const { generateOtp, hashOtp, encryptText, decryptText } = require('../utils/crypto');
 const { sendOtpEmail } = require('../services/emailService');
+const { verifyCloudinaryCredentials } = require('../services/cloudinaryService');
 const { signToken } = require('../middleware/auth');
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -135,6 +136,21 @@ async function updateCloudinarySettings(req, res, next) {
         success: false,
         message: 'Cloud Name, API Key, and API Secret are required to enable custom Cloudinary storage.',
       });
+    }
+
+    if (enabled) {
+      const secretToVerify = apiSecret || decryptText(req.user.cloudinaryConfig.apiSecretEncrypted);
+      const check = await verifyCloudinaryCredentials({
+        cloudName,
+        apiKey,
+        apiSecret: secretToVerify,
+      });
+      if (!check.valid) {
+        return res.status(400).json({
+          success: false,
+          message: check.message,
+        });
+      }
     }
 
     req.user.cloudinaryConfig = {
