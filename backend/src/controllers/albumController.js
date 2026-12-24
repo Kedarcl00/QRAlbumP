@@ -8,8 +8,14 @@ const {
 const { uploadMediaBuffer, deleteImageAsset } = require('../services/cloudinaryService');
 const { detectMediaType } = require('../middleware/upload');
 
-function buildPublicUrl(_req, slug) {
-  const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:4200').replace(/\/+$/, '');
+function buildPublicUrl(req, slug) {
+  const configuredFrontends = String(process.env.FRONTEND_URL || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const requestOrigin =
+    typeof req?.get === 'function' ? String(req.get('origin') || '').trim().replace(/\/+$/, '') : '';
+  const frontendBase = configuredFrontends[0] || requestOrigin || 'http://localhost:4200';
   return `${frontendBase}/album/${slug}`;
 }
 
