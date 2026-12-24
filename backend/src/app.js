@@ -40,6 +40,15 @@ function createApp() {
   fs.mkdirSync(LOCAL_UPLOADS_DIR, { recursive: true });
   app.use('/uploads', express.static(LOCAL_UPLOADS_DIR));
 
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      service: 'qralbum-backend',
+      status: 'running',
+      health: '/api/health',
+    });
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({
       success: true,
