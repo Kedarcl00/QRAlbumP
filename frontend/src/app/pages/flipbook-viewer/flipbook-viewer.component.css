@@ -73,11 +73,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .brand-mark {
   width: 34px;
   height: 34px;
+  flex-shrink: 0;
   border-radius: 10px;
   background: linear-gradient(135deg, #9c5a3c, #c28460);
   color: #fff;
@@ -88,11 +91,16 @@
   box-shadow: 0 3px 10px rgba(156, 90, 60, 0.28);
 }
 
+.viewer-title-block {
+  min-width: 0;
+}
+
 .viewer-title-block h1 {
   margin: 0;
   font-size: 24px;
   line-height: 1.05;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .viewer-meta {
@@ -105,7 +113,9 @@
 .viewer-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
 }
 
 .nav-pill {
@@ -1019,11 +1029,59 @@
 
 @media (max-width: 640px) {
   .viewer-header {
-    padding: 10px 14px;
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
   }
 
   .viewer-title-block h1 {
     font-size: 20px;
+  }
+
+  .viewer-controls {
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .nav-pill {
+    width: 100%;
+    justify-content: space-between;
+    padding: 4px 6px;
+  }
+
+  .nav-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .page-counter {
+    min-width: 44px;
+    padding: 0 4px;
+  }
+
+  .fit-toggle-btn {
+    flex: 1 1 auto;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .stage {
+    padding: 12px 8px 18px;
+  }
+
+  .viewer-footer {
+    padding: 10px 12px;
+    justify-content: center;
+  }
+
+  .lock-card {
+    padding: 24px 18px;
+  }
+
+  .lock-card h1 {
+    font-size: 26px;
   }
 
   .footer-hint,

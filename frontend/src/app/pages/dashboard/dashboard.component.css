@@ -334,6 +334,30 @@
 }
 
 @media (max-width: 600px) {
+  .topbar-inner {
+    padding: 12px 14px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .user-badge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dash-content {
+    padding: 20px 14px 48px;
+  }
+
+  .dash-header h1 {
+    font-size: 28px;
+  }
+
   .field-row {
     grid-template-columns: 1fr;
   }

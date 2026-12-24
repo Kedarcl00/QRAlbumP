@@ -630,6 +630,24 @@
 }
 
 @media (max-width: 640px) {
+  .editor-topbar-inner {
+    padding: 10px 14px;
+  }
+
+  .topbar-left,
+  .topbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .editor-main {
+    padding: 16px 14px 48px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
   .cover-studio-grid {
     grid-template-columns: 1fr;
   }
