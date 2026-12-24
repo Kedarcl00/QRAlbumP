@@ -5,6 +5,21 @@ const { decryptText } = require('../utils/crypto');
 
 const LOCAL_UPLOADS_DIR = path.join(__dirname, '..', '..', 'uploads');
 
+function canUsePlatformCloudinary(user) {
+  if (process.env.ALLOW_SHARED_PLATFORM_CLOUDINARY === 'true') {
+    return true;
+  }
+  if (user?.role === 'admin') {
+    return true;
+  }
+  const allowedEmails = String(process.env.PLATFORM_CLOUDINARY_ALLOWED_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  const userEmail = String(user?.email || '').trim().toLowerCase();
+  return Boolean(userEmail && allowedEmails.includes(userEmail));
+}
+
 function resolveCloudinaryCredentials(user) {
   if (
     user?.cloudinaryConfig?.enabled &&
@@ -20,6 +35,7 @@ function resolveCloudinaryCredentials(user) {
   }
 
   if (
+    canUsePlatformCloudinary(user) &&
     process.env.CLOUDINARY_CLOUD_NAME &&
     process.env.CLOUDINARY_API_KEY &&
     process.env.CLOUDINARY_API_SECRET
@@ -98,6 +114,14 @@ async function uploadMediaBuffer({ buffer, originalName, albumSlug, user, baseUr
       mediaType,
       storageType: 'cloudinary',
     };
+  }
+
+  if (!creds && process.env.NODE_ENV === 'production') {
+    const err = new Error(
+      'Cloudinary account required: please connect your own free Cloudinary credentials in Dashboard → Connect Cloudinary before uploading media.'
+    );
+    err.statusCode = 400;
+    throw err;
   }
 
   // Local fallback for development without Cloudinary credentials

@@ -216,9 +216,27 @@
     <div class="modal-card" (click)="$event.stopPropagation()">
       <h2 class="font-serif">Cloudinary Storage Settings</h2>
       <p class="subtitle">
-        Connect your own Cloudinary account for isolated photo storage. Your API secret is encrypted
-        and stored strictly on the backend.
+        Connect your own free Cloudinary account to upload and store your album photos privately.
+        Your API secret is encrypted and stored strictly on the backend.
       </p>
+
+      <details class="cloudinary-guide">
+        <summary>How to get your Cloud Name, API Key &amp; API Secret</summary>
+        <ol>
+          <li>
+            Sign up or log in at
+            <a href="https://cloudinary.com/users/register_free" target="_blank" rel="noopener noreferrer">
+              cloudinary.com
+            </a>
+            (Free plan) and verify your email.
+          </li>
+          <li>
+            Open your <strong>Cloudinary Console</strong> → click <strong>Settings</strong> (gear icon)
+            → <strong>API Keys</strong> (or view the <strong>Product Environment Credentials</strong> card on the Home dashboard).
+          </li>
+          <li>Copy your <strong>Cloud Name</strong>, <strong>API Key</strong>, and <strong>API Secret</strong> and paste them below.</li>
+        </ol>
+      </details>
 
       <form (ngSubmit)="saveCloudinary()" class="modal-form">
         <div class="field">
