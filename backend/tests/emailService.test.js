@@ -93,3 +93,41 @@ test('sendOtpEmail sends OTP message via configured Brevo transporter', async ()
   assert.match(sentMail.html, /654321/);
   assert.match(sentMail.html, /Asha/);
 });
+
+test('sendOtpEmail sends OTP message via Brevo HTTPS API when BREVO_API_KEY is set', async () => {
+  const { getBrevoApiConfig } = require('../src/services/emailService');
+  const brevoConfig = getBrevoApiConfig({
+    BREVO_API_KEY: 'xkeysib-test-api-key',
+    SMTP_FROM: 'QR Album <verified@example.com>',
+  });
+
+  let capturedUrl = '';
+  let capturedOptions = null;
+  const mockFetch = async (url, options) => {
+    capturedUrl = url;
+    capturedOptions = options;
+    return {
+      ok: true,
+      status: 201,
+      async text() {
+        return JSON.stringify({ messageId: '<msg-1>' });
+      },
+    };
+  };
+
+  const result = await sendOtpEmail(
+    { to: 'user@example.com', otp: '987654', name: 'Riya' },
+    { brevoConfig, fetchImpl: mockFetch }
+  );
+
+  assert.deepEqual(result, { delivered: true, devMode: false, provider: 'brevo-api' });
+  assert.equal(capturedUrl, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(capturedOptions.method, 'POST');
+  assert.equal(capturedOptions.headers['api-key'], 'xkeysib-test-api-key');
+
+  const body = JSON.parse(capturedOptions.body);
+  assert.deepEqual(body.sender, { name: 'QR Album', email: 'verified@example.com' });
+  assert.deepEqual(body.to, [{ email: 'user@example.com', name: 'Riya' }]);
+  assert.match(body.textContent, /987654/);
+  assert.match(body.htmlContent, /987654/);
+});
